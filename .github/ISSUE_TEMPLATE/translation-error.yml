@@ -1,0 +1,45 @@
+name: 翻譯錯誤回報
+description: 回報誤譯、術語不一致、漏譯或格式錯誤
+title: "[翻譯] "
+labels: ["翻譯錯誤"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        謝謝回報！本站是 Apache Parquet 文件的**非官方**、**AI 協助**翻譯，錯誤在所難免。
+        若是文件內容本身（英文原文）的問題，請回報到上游 apache/parquet-site，而不是這裡。
+  - type: input
+    id: url
+    attributes:
+      label: 頁面網址
+      placeholder: https://iblislin.github.io/parquet-docs-zh-TW/...
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 錯誤類型
+      options:
+        - 誤譯（意思不對）
+        - 術語不一致或不恰當（請對照 GLOSSARY.md）
+        - 漏譯或多譯
+        - 格式、連結或程式碼區塊壞掉
+        - 簡體字或中國大陸用語
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: 目前的譯文
+      description: 貼上有問題的那一段
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: 建議的譯法（可留空）
+  - type: textarea
+    id: original
+    attributes:
+      label: 對應的英文原文（可留空）

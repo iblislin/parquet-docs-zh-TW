@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 英文原文的問題（上游 Apache Parquet）
+    url: https://github.com/apache/parquet-site/issues
+    about: 文件內容本身的錯誤請回報給官方專案。
