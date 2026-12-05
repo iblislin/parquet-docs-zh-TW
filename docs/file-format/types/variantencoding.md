@@ -1,41 +1,35 @@
 ---
-title: "Variant Type"
-linkTitle: "Variant Type"
+title: "Variant 型別"
+linkTitle: "Variant 型別"
 weight: 5
 ---
 
-A Variant represents a type that contains one of:
-- Primitive: A type and corresponding value (e.g. INT, STRING)
-- Array: An ordered list of Variant values
-- Object: An unordered collection of string/Variant pairs (i.e. key/value pairs). An object may not contain duplicate keys.
+Variant 表示一種可包含以下其中之一的型別：
+- 基本型別（Primitive）：一種型別及其對應的值（例如 INT、STRING）
+- 陣列（Array）：由 Variant 值組成的有序清單
+- 物件（Object）：由字串／Variant 配對（即鍵值對）組成的無序集合。物件不得包含重複的鍵。
 
-A Variant is encoded with 2 binary values, the [value](#value-encoding) and the [metadata](#metadata-encoding).
+一個 Variant 以兩個二進位值編碼，分別是 [值](#value-encoding) 與 [中繼資料](#metadata-encoding)。
 
-There are a fixed number of allowed primitive types, provided in the table below.
-These represent a commonly supported subset of the [logical types](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md) allowed by the Parquet format.
+允許的基本型別數量固定，列於下表。這些型別代表 Parquet 格式所允許的 [邏輯型別](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md) 中，普遍受到支援的一個子集合。
 
-The Variant Binary Encoding allows representation of semi-structured data (e.g. JSON) in a form that can be efficiently queried by path.
-The design is intended to allow efficient access to nested data even in the presence of very wide or deep structures.
+Variant 二進位編碼能以一種可依路徑高效查詢的形式，表示半結構化資料（例如 JSON）。此設計的目標是，即使結構非常寬或非常深，仍能高效存取巢狀資料。
 
-Another motivation for the representation is that (aside from metadata) each nested Variant value is contiguous and self-contained.
-For example, in a Variant containing an Array of Variant values, the representation of an inner Variant value, when paired with the metadata of the full variant, is itself a valid Variant.
+此表示法的另一個動機是：（除中繼資料外）每個巢狀的 Variant 值都是連續且自我包含的。例如，在一個包含 Variant 值陣列的 Variant 中，內層 Variant 值的表示法與完整 Variant 的中繼資料配對後，本身就是一個合法的 Variant。
 
-This document describes the Variant Binary Encoding scheme.
-Variant fields can also be _shredded_.
-Shredding refers to extracting some elements of the variant into separate columns for more efficient extraction/filter pushdown.
-The [Variant Shredding specification](variantshredding.md) describes the details of shredding Variant values as typed Parquet columns.
+本文件描述 Variant 二進位編碼方案。Variant 欄位也可以被 _shredded_。Shredding 指的是將 variant 中的部分元素抽取到獨立的欄位中，以便更有效率地擷取與下推過濾條件（filter pushdown）。[Variant Shredding 規格](variantshredding.md) 描述了如何將 Variant 值以具型別的 Parquet 欄位進行 shredding 的細節。
 
-## Variant in Parquet {#variant-in-parquet}
+## Parquet 中的 Variant {#variant-in-parquet}
 
-A Variant value in Parquet is represented by a group with 2 fields, named `value` and `metadata`.
+Parquet 中的 Variant 值，以一個包含兩個欄位（分別名為 `value` 與 `metadata`）的群組（group）表示。
 
-* The Variant group must be annotated with the `VARIANT` logical type.
-* Both fields `value` and `metadata` must be of type `binary` (called `BYTE_ARRAY` in the Parquet thrift definition).
-* The `metadata` field is `required` and must be a valid Variant metadata, as defined below.
-* The `value` field must be annotated as `required` for unshredded Variant values, or `optional` if parts of the value are [shredded](variantshredding.md) as typed Parquet columns.
-* When present, the `value` field must be a valid Variant value, as defined below. 
+* Variant 群組必須以 `VARIANT` 邏輯型別加以註記。
+* `value` 與 `metadata` 兩個欄位都必須是 `binary` 型別（在 Parquet 的 Thrift 定義中稱為 `BYTE_ARRAY`）。
+* `metadata` 欄位為 `required`，且必須是合法的 Variant 中繼資料，定義如下。
+* 對於未 shredding 的 Variant 值，`value` 欄位必須註記為 `required`；若該值的部分內容已以具型別的 Parquet 欄位 [shredded](variantshredding.md)，則必須註記為 `optional`。
+* 若 `value` 欄位存在，則必須是合法的 Variant 值，定義如下。
 
-This is the expected unshredded representation in Parquet:
+以下是 Parquet 中預期的未 shredding 表示法：
 
 ```
 optional group variant_name (VARIANT(1)) {
@@ -44,7 +38,7 @@ optional group variant_name (VARIANT(1)) {
 }
 ```
 
-This is an example representation of a shredded Variant in Parquet:
+以下是 Parquet 中 shredded Variant 的表示法範例：
 ```
 optional group shredded_variant_name (VARIANT(1)) {
   required binary metadata;
@@ -53,12 +47,11 @@ optional group shredded_variant_name (VARIANT(1)) {
 }
 ```
 
-The `VARIANT` annotation places no additional restrictions on the repetition of Variant groups, but repetition may be restricted by containing types (such as `MAP` and `LIST`).
-The Variant group name is the name of the Variant column.
+`VARIANT` 註記不對 Variant 群組的重複次數施加額外限制，但重複性可能受到外層型別（例如 `MAP` 與 `LIST`）的限制。Variant 群組的名稱即為該 Variant 欄位的名稱。
 
-## Metadata encoding {#metadata-encoding}
+## 中繼資料編碼 {#metadata-encoding}
 
-The encoded metadata always starts with a header byte.
+編碼後的中繼資料一律以一個標頭位元組（header byte）開頭。
 ```
              7     6  5   4  3             0
             +-------+---+---+---------------+
@@ -68,13 +61,9 @@ header      |       | R |   |    version    |
                 |         +-- sorted_strings
                 +-- offset_size_minus_one
 ```
-The `version` is a 4-bit value that must always contain the value `1`.
-`sorted_strings` is a 1-bit value indicating whether dictionary strings are sorted and unique.
-`offset_size_minus_one` is a 2-bit value providing the number of bytes per dictionary size and offset field.
-The actual number of bytes, `offset_size`, is `offset_size_minus_one + 1`.
-Bit 5 (marked `R`) is reserved; it must be ignored by readers.
+`version` 是一個 4 位元的值，必須恆為 `1`。`sorted_strings` 是一個 1 位元的值，表示字典中的字串是否已排序且唯一。`offset_size_minus_one` 是一個 2 位元的值，提供每個字典大小與偏移量欄位的位元組數。實際位元組數 `offset_size` 為 `offset_size_minus_one + 1`。第 5 位元（標示為 `R`）為保留位元；讀取程式必須忽略它。
 
-The entire metadata is encoded as the following diagram shows:
+整個中繼資料的編碼方式如下圖所示：
 ```
            7                     0
           +-----------------------+
@@ -100,16 +89,11 @@ metadata  |        header         |
           +-----------------------+
 ```
 
-The metadata is encoded first with the `header` byte, then `dictionary_size` which is an unsigned little-endian value of `offset_size` bytes, and represents the number of string values in the dictionary.
-Next, is an `offset` list, which contains `dictionary_size + 1` values.
-Each `offset` is an unsigned little-endian value of `offset_size` bytes, and represents the starting byte offset of the i-th string in `bytes`.
-The first `offset` value will always be `0`, and the last `offset` value will always be the total length of `bytes`.
-The last part of the metadata is `bytes`, which stores all the string values in the dictionary.
-All string values must be UTF-8 encoded strings.
+中繼資料的編碼順序為：先是 `header` 位元組，接著是 `dictionary_size`（一個 `offset_size` 位元組的無號小端序值），表示字典中字串值的數量。接下來是 `offset` 清單，包含 `dictionary_size + 1` 個值。每個 `offset` 都是一個 `offset_size` 位元組的無號小端序（little-endian）值，表示第 i 個字串在 `bytes` 中的起始位元組偏移量。第一個 `offset` 值恆為 `0`，最後一個 `offset` 值恆為 `bytes` 的總長度。中繼資料的最後一部分是 `bytes`，用來儲存字典中的所有字串值。所有字串值都必須是 UTF-8 編碼的字串。
 
-### Metadata encoding grammar {#metadata-encoding-grammar}
+### 中繼資料編碼文法 {#metadata-encoding-grammar}
 
-The grammar for encoded metadata is as follows
+編碼後中繼資料的文法如下：
 
 ```
 metadata: <header> <dictionary_size> <dictionary>
@@ -123,17 +107,17 @@ offset: `offset_size` bytes. unsigned little-endian value indicating the startin
 bytes: UTF-8 encoded dictionary string values
 ```
 
-Notes:
-- Offsets are relative to the start of the `bytes` array.
-- The length of the ith string can be computed as `offset[i+1] - offset[i]`.
-- The offset of the first string is always equal to 0 and is therefore redundant. It is included in the spec to simplify in-memory-processing.
-- `offset_size_minus_one` indicates the number of bytes per `dictionary_size` and `offset` entry. I.e. a value of 0 indicates 1-byte offsets, 1 indicates 2-byte offsets, 2 indicates 3-byte offsets and 3 indicates 4-byte offsets.
-- If `sorted_strings` is set to 1, strings in the dictionary must be unique and sorted in lexicographic order. If the value is set to 0, readers may not make any assumptions about string order or uniqueness.
+注意事項：
+- 偏移量是相對於 `bytes` 陣列起始位置而言的。
+- 第 i 個字串的長度可以用 `offset[i+1] - offset[i]` 計算。
+- 第一個字串的偏移量恆為 0，因此屬於多餘資訊。規格之所以仍包含它，是為了簡化記憶體中的處理。
+- `offset_size_minus_one` 表示每個 `dictionary_size` 與 `offset` 項目的位元組數。即值 0 表示 1 位元組的偏移量，1 表示 2 位元組的偏移量，2 表示 3 位元組的偏移量，3 表示 4 位元組的偏移量。
+- 若 `sorted_strings` 設為 1，則字典中的字串必須唯一，並依字典序（lexicographic order）排序。若其值設為 0，讀取程式不得對字串的順序或唯一性做任何假設。
 
 
-## Value encoding {#value-encoding}
+## 值編碼 {#value-encoding}
 
-The entire encoded Variant value includes the `value_metadata` byte, and then 0 or more bytes for the `val`.
+完整編碼的 Variant 值包含 `value_metadata` 位元組，之後接著 0 個或多個用於 `val` 的位元組。
 ```
            7                                  2 1          0
           +------------------------------------+------------+
@@ -146,17 +130,15 @@ value     |            value_header            | basic_type |  <-- value_metadat
 ```
 ### Basic Type {#basic-type}
 
-The `basic_type` is 2-bit value that represents which basic type the Variant value is.
-The [basic types table](#encoding-types) shows what each value represents.
+`basic_type` 是一個 2 位元的值，表示該 Variant 值屬於哪一種 basic type。[basic type 表](#encoding-types) 列出每個值所代表的意義。
 
 ### Value Header {#value-header}
 
-The `value_header` is a 6-bit value that contains more information about the type, and the format depends on the `basic_type`.
+`value_header` 是一個 6 位元的值，包含關於型別的更多資訊，其格式取決於 `basic_type`。
 
-#### Value Header for Primitive type (`basic_type`=0) {#value-header-for-primitive-type-basic_type0}
+#### 基本型別的 Value Header（`basic_type`=0） {#value-header-for-primitive-type-basic_type0}
 
-When `basic_type` is `0`, `value_header` is a 6-bit `primitive_header`.
-The [primitive types table](#encoding-types) shows what each value represents.
+當 `basic_type` 為 `0` 時，`value_header` 是一個 6 位元的 `primitive_header`。[基本型別表](#encoding-types) 列出每個值所代表的意義。
 ```
                  5                     0
                 +-----------------------+
@@ -164,20 +146,20 @@ value_header    |   primitive_header    |
                 +-----------------------+
 ```
 
-#### Value Header for Short string (`basic_type`=1) {#value-header-for-short-string-basic_type1}
+#### 短字串的 Value Header（`basic_type`=1） {#value-header-for-short-string-basic_type1}
 
-When `basic_type` is `1`, `value_header` is a 6-bit `short_string_header`.
+當 `basic_type` 為 `1` 時，`value_header` 是一個 6 位元的 `short_string_header`。
 ```
                  5                     0
                 +-----------------------+
 value_header    |  short_string_header  |
                 +-----------------------+
 ```
-The `short_string_header` value is the length of the string.
+`short_string_header` 的值即為字串的長度。
 
-#### Value Header for Object (`basic_type`=2) {#value-header-for-object-basic_type2}
+#### 物件的 Value Header（`basic_type`=2） {#value-header-for-object-basic_type2}
 
-When `basic_type` is `2`, `value_header` is made up of `field_offset_size_minus_one`, `field_id_size_minus_one`, and `is_large`.
+當 `basic_type` 為 `2` 時，`value_header` 由 `field_offset_size_minus_one`、`field_id_size_minus_one` 與 `is_large` 組成。
 ```
                   5   4  3     2 1     0
                 +---+---+-------+-------+
@@ -188,15 +170,11 @@ value_header    | R |   |       |       |
                       |     +-- field_id_size_minus_one
                       +-- is_large
 ```
-`field_offset_size_minus_one` and `field_id_size_minus_one` are 2-bit values that represent the number of bytes used to encode the field offsets and field ids.
-The actual number of bytes is computed as `field_offset_size_minus_one + 1` and `field_id_size_minus_one + 1`.
-`is_large` is a 1-bit value that indicates how many bytes are used to encode the number of elements.
-If `is_large` is `0`, 1 byte is used, and if `is_large` is `1`, 4 bytes are used.
-Bit 5 (marked `R`) is reserved; it must be ignored by readers.
+`field_offset_size_minus_one` 與 `field_id_size_minus_one` 都是 2 位元的值，分別表示用於編碼欄位偏移量與欄位 ID 的位元組數。實際位元組數分別為 `field_offset_size_minus_one + 1` 與 `field_id_size_minus_one + 1`。`is_large` 是一個 1 位元的值，表示用於編碼元素數量的位元組數。若 `is_large` 為 `0`，則使用 1 個位元組；若為 `1`，則使用 4 個位元組。第 5 位元（標示為 `R`）為保留位元；讀取程式必須忽略它。
 
-#### Value Header for Array (`basic_type`=3) {#value-header-for-array-basic_type3}
+#### 陣列的 Value Header（`basic_type`=3） {#value-header-for-array-basic_type3}
 
-When `basic_type` is `3`, `value_header` is made up of `field_offset_size_minus_one`, and `is_large`.
+當 `basic_type` 為 `3` 時，`value_header` 由 `field_offset_size_minus_one` 與 `is_large` 組成。
 ```
                  5         3  2  1     0
                 +-----------+---+-------+
@@ -206,30 +184,23 @@ value_header    |    RRR    |   |       |
                               |     +-- field_offset_size_minus_one
                               +-- is_large
 ```
-`field_offset_size_minus_one` is a 2-bit value that represents the number of bytes used to encode the field offset.
-The actual number of bytes is computed as `field_offset_size_minus_one + 1`.
-`is_large` is a 1-bit value that indicates how many bytes are used to encode the number of elements.
-If `is_large` is `0`, 1 byte is used, and if `is_large` is `1`, 4 bytes are used.
-Bits 5-3 (marked `RRR`) are reserved; they must be ignored by readers.
+`field_offset_size_minus_one` 是一個 2 位元的值，表示用於編碼欄位偏移量的位元組數。實際位元組數為 `field_offset_size_minus_one + 1`。`is_large` 是一個 1 位元的值，表示用於編碼元素數量的位元組數。若 `is_large` 為 `0`，則使用 1 個位元組；若為 `1`，則使用 4 個位元組。第 5 至第 3 位元（標示為 `RRR`）為保留位元；讀取程式必須忽略它們。
 
 ### Value Data {#value-data}
 
-The `value_data` encoding format depends on the type specified by `value_metadata`.
-For some types, the `value_data` will be 0-bytes.
+`value_data` 的編碼格式取決於 `value_metadata` 所指定的型別。對於某些型別，`value_data` 的長度為 0 位元組。
 
-#### Value Data for Primitive type (`basic_type`=0) {#value-data-for-primitive-type-basic_type0}
+#### 基本型別的 Value Data（`basic_type`=0） {#value-data-for-primitive-type-basic_type0}
 
-When `basic_type` is `0`, `value_data` depends on the `primitive_header` value.
-The [primitive types table](#encoding-types) shows the encoding format for each primitive type.
+當 `basic_type` 為 `0` 時，`value_data` 取決於 `primitive_header` 的值。[基本型別表](#encoding-types) 列出每種基本型別的編碼格式。
 
-#### Value Data for Short string (`basic_type`=1) {#value-data-for-short-string-basic_type1}
+#### 短字串的 Value Data（`basic_type`=1） {#value-data-for-short-string-basic_type1}
 
-When `basic_type` is `1`, `value_data` is the sequence of UTF-8 encoded bytes that represents the string.
+當 `basic_type` 為 `1` 時，`value_data` 是表示該字串的 UTF-8 編碼位元組序列。
 
-#### Value Data for Object (`basic_type`=2) {#value-data-for-object-basic_type2}
+#### 物件的 Value Data（`basic_type`=2） {#value-data-for-object-basic_type2}
 
-When `basic_type` is `2`, `value_data` encodes an object.
-The encoding format is shown in the following diagram:
+當 `basic_type` 為 `2` 時，`value_data` 編碼一個物件。編碼格式如下圖所示：
 ```
                     7                     0
                    +-----------------------+
@@ -268,23 +239,9 @@ object value_data  |                       |
                    |                       |
                    +-----------------------+
 ```
-An object `value_data` begins with `num_elements`, a 1-byte or 4-byte unsigned little-endian value, representing the number of elements in the object.
-The size in bytes of `num_elements` is indicated by `is_large` in the `value_header`.
-Next, is a list of `field_id` values.
-There are `num_elements` number of entries and each `field_id` is an unsigned little-endian value of `field_id_size` bytes.
-A `field_id` is an index into the dictionary in the metadata.
-The `field_id` list is followed by a `field_offset` list.
-There are `num_elements + 1` number of entries and each `field_offset` is an unsigned little-endian value of `field_offset_size` bytes.
-A `field_offset` represents the byte offset (relative to the first byte of the first `value`) where the i-th `value` starts.
-The last `field_offset` points to the byte after the end of the last `value`.
-The `field_offset` list is followed by the `value` list.
-There are `num_elements` number of `value` entries and each `value` is an encoded Variant value.
-For the i-th key-value pair of the object, the key is the metadata dictionary entry indexed by the i-th `field_id`, and the value is the Variant `value` starting from the i-th `field_offset` byte offset.
+物件的 `value_data` 以 `num_elements` 開頭，這是一個 1 位元組或 4 位元組的無號小端序值，表示物件中元素的數量。`num_elements` 的位元組數由 `value_header` 中的 `is_large` 指示。接下來是 `field_id` 值的清單，共有 `num_elements` 個項目，每個 `field_id` 都是 `field_id_size` 位元組的無號小端序值。`field_id` 是中繼資料字典的索引。`field_id` 清單之後是 `field_offset` 清單，共有 `num_elements + 1` 個項目，每個 `field_offset` 都是 `field_offset_size` 位元組的無號小端序值。`field_offset` 表示第 i 個 `value` 起始的位元組偏移量（相對於第一個 `value` 的第一個位元組）。最後一個 `field_offset` 指向最後一個 `value` 結束之後的那個位元組。`field_offset` 清單之後是 `value` 清單，共有 `num_elements` 個 `value` 項目，每個 `value` 都是一個經過編碼的 Variant 值。對於物件中的第 i 組鍵值配對，其鍵是中繼資料字典中由第 i 個 `field_id` 所索引的項目，其值則是從第 i 個 `field_offset` 位元組偏移量開始的 Variant `value`。
 
-The field ids and field offsets must be in lexicographical order of the corresponding field names in the metadata dictionary.
-However, the actual `value` entries do not need to be in any particular order.
-This implies that the `field_offset` values may not be monotonically increasing.
-For example, for the following object:
+欄位 ID 與欄位偏移量必須依其在中繼資料字典中對應欄位名稱的字典序排列。然而，實際的 `value` 項目則不需要依任何特定順序排列。這意味著 `field_offset` 的值未必單調遞增。例如，對於以下物件：
 ```
 {
   "c": 3,
@@ -292,13 +249,11 @@ For example, for the following object:
   "a": 1
 }
 ```
-The `field_id` list must be `[<id for key "a">, <id for key "b">, <id for key "c">]`, in lexicographical order.
-The `field_offset` list must be `[<offset for value 1>, <offset for value 2>, <offset for value 3>, <last offset>]`.
-The `value` list can be in any order.
+`field_id` 清單必須為 `[<id for key "a">, <id for key "b">, <id for key "c">]`，依字典序排列。`field_offset` 清單必須為 `[<offset for value 1>, <offset for value 2>, <offset for value 3>, <last offset>]`。`value` 清單則可以是任意順序。
 
-#### Value Data for Array (`basic_type`=3) {#value-data-for-array-basic_type3}
+#### 陣列的 Value Data（`basic_type`=3） {#value-data-for-array-basic_type3}
 
-When `basic_type` is `3`, `value_data` encodes an array. The encoding format is shown in the following diagram:
+當 `basic_type` 為 `3` 時，`value_data` 編碼一個陣列。編碼格式如下圖所示：
 ```
                    7                     0
                   +-----------------------+
@@ -327,19 +282,11 @@ array value_data  |                       |
                   |                       |
                   +-----------------------+
 ```
-An array `value_data` begins with `num_elements`, a 1-byte or 4-byte unsigned little-endian value, representing the number of elements in the array.
-The size in bytes of `num_elements` is indicated by `is_large` in the `value_header`.
-Next, is a `field_offset` list.
-There are `num_elements + 1` number of entries and each `field_offset` is an unsigned little-endian value of `field_offset_size` bytes.
-A `field_offset` represents the byte offset (relative to the first byte of the first `value`) where the i-th `value` starts.
-The last `field_offset` points to the byte after the last byte of the last `value`.
-The `field_offset` list is followed by the `value` list.
-There are `num_elements` number of `value` entries and each `value` is an encoded Variant value.
-For the i-th array entry, the value is the Variant `value` starting from the i-th `field_offset` byte offset.
+陣列的 `value_data` 以 `num_elements` 開頭，這是一個 1 位元組或 4 位元組的無號小端序值，表示陣列中元素的數量。`num_elements` 的位元組數由 `value_header` 中的 `is_large` 指示。接下來是 `field_offset` 清單，共有 `num_elements + 1` 個項目，每個 `field_offset` 都是 `field_offset_size` 位元組的無號小端序值。`field_offset` 表示第 i 個 `value` 起始的位元組偏移量（相對於第一個 `value` 的第一個位元組）。最後一個 `field_offset` 指向最後一個 `value` 的最後一個位元組之後的那個位元組。`field_offset` 清單之後是 `value` 清單，共有 `num_elements` 個 `value` 項目，每個 `value` 都是一個經過編碼的 Variant 值。對於陣列中的第 i 個項目，其值是從第 i 個 `field_offset` 位元組偏移量開始的 Variant `value`。
 
-### Value encoding grammar {#value-encoding-grammar}
+### 值編碼文法 {#value-encoding-grammar}
 
-The grammar for an encoded value is:
+編碼值的文法如下：
 
 ```
 value: <value_metadata> <value_data>?
@@ -361,103 +308,81 @@ field_offset: a 1-, 2-, 3-, or 4-byte unsigned little-endian value (depending on
 fields: <value>*
 ```
 
-Each `value_data` must correspond to the type defined by `value_metadata`. Boolean and null types do not have a corresponding `value_data`, since their type defines their value.
+每個 `value_data` 都必須與 `value_metadata` 所定義的型別相符。布林與 null 型別沒有對應的 `value_data`，因為其型別本身即定義了其值。
 
-Each `array_val` and `object_val` must contain exactly `num_elements + 1` values for `field_offset`.
-The last entry is the offset that is one byte past the last field (i.e. the total size of all fields in bytes).
-All offsets are relative to the first byte of the first field in the object/array.
+每個 `array_val` 與 `object_val` 的 `field_offset` 都必須恰好包含 `num_elements + 1` 個值。最後一個項目是位於最後一個欄位之後一個位元組的偏移量（即所有欄位的總位元組數）。所有偏移量都是相對於物件或陣列中第一個欄位的第一個位元組而言。
 
-`field_id_size_minus_one` and `field_offset_size_minus_one` indicate the number of bytes per field ID/offset.
-For example, a value of 0 indicates 1-byte IDs, 1 indicates 2-byte IDs, 2 indicates 3-byte IDs and 3 indicates 4-byte IDs.
-The `is_large` flag for arrays and objects is used to indicate whether the number of elements is indicated using a one- or four-byte value.
-When more than 255 elements are present, `is_large` must be set to true.
-It is valid for an implementation to use a larger value than necessary for any of these fields (e.g. `is_large` may be true for an object with less than 256 elements).
+`field_id_size_minus_one` 與 `field_offset_size_minus_one` 表示每個欄位 ID 與偏移量的位元組數。例如，值 0 表示 1 位元組的 ID，1 表示 2 位元組，2 表示 3 位元組，3 表示 4 位元組。陣列與物件的 `is_large` 旗標，用來指示元素數量是以 1 位元組還是 4 位元組的值表示。當元素數量超過 255 時，必須將 `is_large` 設為 true。實作可以對這些欄位中的任一個使用大於必要的數值，這是合法的（例如，對於元素數少於 256 的物件，`is_large` 仍可為 true）。
 
-The "short string" basic type may be used as an optimization to fold string length into the type byte for strings less than 64 bytes.
-It is semantically identical to the "string" primitive type.
+「short string」基本型別可作為一種最佳化手段，將字串長度併入型別位元組中，適用於少於 64 位元組的字串。它在語意上與「string」基本型別完全相同。
 
-The Decimal type contains a scale, but no precision. The implied precision of a decimal value is `floor(log_10(|val|)) + 1` (and `1` when `val` is `0`).
+Decimal 型別包含小數位數（scale），但不包含精確度（precision）。小數值隱含的精確度為 `floor(log_10(|val|)) + 1`（當 `val` 為 `0` 時為 `1`）。
 
-Note: Decimal values in the Variant binary encoding use little-endian byte order for the
-unscaled value. This differs from Parquet's DECIMAL logical type which uses big-endian
-two's complement encoding for `BYTE_ARRAY` and `FIXED_LEN_BYTE_ARRAY` physical types.
+注意：Variant 二進位編碼中的 decimal 值，其未縮放值（unscaled value）採用小端序的位元組順序。這與 Parquet 的 DECIMAL 邏輯型別不同，後者對 `BYTE_ARRAY` 與 `FIXED_LEN_BYTE_ARRAY` 等 physical type 採用大端序（big-endian）的二補數編碼。
 
-## Encoding types {#encoding-types}
-*Variant basic types*
+## 編碼型別 {#encoding-types}
+*Variant 的 basic type 列表*
 
-| Basic Type   | ID  | Description                                       |
+| Basic Type   | ID  | 說明                                              |
 |--------------|-----|---------------------------------------------------|
-| Primitive    | `0` | One of the primitive types                        |
-| Short string | `1` | A string with a length less than 64 bytes         |
-| Object       | `2` | A collection of (string-key, variant-value) pairs |
-| Array        | `3` | An ordered sequence of variant values             |
+| Primitive    | `0` | 其中一種基本型別                                  |
+| Short string | `1` | 長度少於 64 位元組的字串                          |
+| Object       | `2` | （字串鍵, variant 值）配對的集合                  |
+| Array        | `3` | 由 variant 值組成的有序序列                       |
 
-*Variant primitive types*
+*Variant 基本型別列表*
 
-| Equivalence Class    | Variant Physical Type       | Type ID | Equivalent Parquet Type     | Binary format                                                                                                       |
+| 等價類別             | Variant 實體型別            | 型別 ID | 對應的 Parquet 型別         | 二進位格式                                                                                                          |
 |----------------------|-----------------------------|---------|-----------------------------|---------------------------------------------------------------------------------------------------------------------|
-| NullType             | null                        | `0`     | UNKNOWN                     | none                                                                                                                |
-| Boolean              | boolean (True)              | `1`     | BOOLEAN                     | none                                                                                                                |
-| Boolean              | boolean (False)             | `2`     | BOOLEAN                     | none                                                                                                                |
-| Exact Numeric        | int8                        | `3`     | INT(8, true)                | 1-byte                                                                                                              |
-| Exact Numeric        | int16                       | `4`     | INT(16, true)               | 2-byte little-endian                                                                                                |
-| Exact Numeric        | int32                       | `5`     | INT(32, true)               | 4-byte little-endian                                                                                                |
-| Exact Numeric        | int64                       | `6`     | INT(64, true)               | 8-byte little-endian                                                                                                |
-| Double               | double                      | `7`     | DOUBLE                      | IEEE little-endian                                                                                                  |
-| Exact Numeric        | decimal4                    | `8`     | DECIMAL(precision, scale)   | 1-byte scale in range [0, 38], followed by little-endian unscaled value (see decimal table)                         |
-| Exact Numeric        | decimal8                    | `9`     | DECIMAL(precision, scale)   | 1-byte scale in range [0, 38], followed by little-endian unscaled value (see decimal table)                         |
-| Exact Numeric        | decimal16                   | `10`    | DECIMAL(precision, scale)   | 1-byte scale in range [0, 38], followed by little-endian unscaled value (see decimal table)                         |
-| Date                 | date                        | `11`    | DATE                        | 4-byte little-endian                                                                                                |
-| Timestamp            | timestamp                   | `12`    | TIMESTAMP(isAdjustedToUTC=true, MICROS)     | 8-byte little-endian                                                                                |
-| TimestampNTZ         | timestamp without time zone | `13`    | TIMESTAMP(isAdjustedToUTC=false, MICROS)    | 8-byte little-endian                                                                                |
-| Float                | float                       | `14`    | FLOAT                       | IEEE little-endian                                                                                                  |
-| Binary               | binary                      | `15`    | BYTE_ARRAY                  | 4-byte little-endian size, followed by bytes                                                                        |
-| String               | string                      | `16`    | STRING                      | 4-byte little-endian size, followed by UTF-8 encoded bytes                                                          |
-| TimeNTZ              | time without time zone      | `17`    | TIME(isAdjustedToUTC=false, MICROS)          | 8-byte little-endian                                                                               |
-| Timestamp            | timestamp with time zone    | `18`    | TIMESTAMP(isAdjustedToUTC=true, NANOS)       | 8-byte little-endian                                                                               |
-| TimestampNTZ         | timestamp without time zone | `19`    | TIMESTAMP(isAdjustedToUTC=false, NANOS)      | 8-byte little-endian                                                                               |
-| UUID                 | uuid                        | `20`    | UUID                        | 16-byte big-endian                                                                                                  |
+| NullType             | null                        | `0`     | UNKNOWN                     | 無                                                                                                                  |
+| 布林                 | boolean (True)              | `1`     | BOOLEAN                     | 無                                                                                                                  |
+| 布林                 | boolean (False)             | `2`     | BOOLEAN                     | 無                                                                                                                  |
+| 精確數值             | int8                        | `3`     | INT(8, true)                | 1 位元組                                                                                                            |
+| 精確數值             | int16                       | `4`     | INT(16, true)               | 2 位元組，小端序                                                                                                    |
+| 精確數值             | int32                       | `5`     | INT(32, true)               | 4 位元組，小端序                                                                                                    |
+| 精確數值             | int64                       | `6`     | INT(64, true)               | 8 位元組，小端序                                                                                                    |
+| 雙精度浮點數         | double                      | `7`     | DOUBLE                      | IEEE 格式，小端序                                                                                                   |
+| 精確數值             | decimal4                    | `8`     | DECIMAL(precision, scale)   | 1 位元組的小數位數（範圍 [0, 38]），後接小端序的未縮放值（見 Decimal 對照表）                                       |
+| 精確數值             | decimal8                    | `9`     | DECIMAL(precision, scale)   | 1 位元組的小數位數（範圍 [0, 38]），後接小端序的未縮放值（見 Decimal 對照表）                                       |
+| 精確數值             | decimal16                   | `10`    | DECIMAL(precision, scale)   | 1 位元組的小數位數（範圍 [0, 38]），後接小端序的未縮放值（見 Decimal 對照表）                                       |
+| 日期                 | date                        | `11`    | DATE                        | 4 位元組，小端序                                                                                                    |
+| 時間戳記             | timestamp                   | `12`    | TIMESTAMP(isAdjustedToUTC=true, MICROS)     | 8 位元組，小端序                                                                                    |
+| TimestampNTZ         | timestamp without time zone | `13`    | TIMESTAMP(isAdjustedToUTC=false, MICROS)    | 8 位元組，小端序                                                                                    |
+| 單精度浮點數         | float                       | `14`    | FLOAT                       | IEEE 格式，小端序                                                                                                   |
+| 二進位               | binary                      | `15`    | BYTE_ARRAY                  | 4 位元組小端序的長度，後接位元組                                                                                    |
+| 字串                 | string                      | `16`    | STRING                      | 4 位元組小端序的長度，後接 UTF-8 編碼的位元組                                                                       |
+| TimeNTZ              | time without time zone      | `17`    | TIME(isAdjustedToUTC=false, MICROS)          | 8 位元組，小端序                                                                               |
+| 時間戳記             | timestamp with time zone    | `18`    | TIMESTAMP(isAdjustedToUTC=true, NANOS)       | 8 位元組，小端序                                                                               |
+| TimestampNTZ         | timestamp without time zone | `19`    | TIMESTAMP(isAdjustedToUTC=false, NANOS)      | 8 位元組，小端序                                                                               |
+| UUID                 | uuid                        | `20`    | UUID                        | 16 位元組，大端序                                                                                                   |
 
-The *Equivalence Class* column indicates logical equivalence of physically encoded types.
-For example, a user expression operating on a string value containing "hello" should behave the same, whether it is encoded with the short string optimization, or long string encoding.
-Similarly, user expressions operating on an *int8* value of 1 should behave the same as a decimal16 with scale 2 and unscaled value 100.
+*等價類別（Equivalence Class）*欄位表示實體編碼型別之間的邏輯等價關係。例如，對包含 "hello" 的字串值所做的使用者運算式，無論該值是以 short string 最佳化編碼，還是以長字串編碼，其行為都應該相同。同樣地，對值為 1 的 *int8* 所做的使用者運算式，其行為應與小數位數為 2、未縮放值為 100 的 decimal16 相同。
 
-*Decimal table*
+*Decimal 對照表*
 
-| Decimal Precision     | Decimal value type | Variant Physical Type |
+| Decimal 精確度        | Decimal 值型別     | Variant 實體型別      |
 |-----------------------|--------------------|-----------------------|
 | 1 <= precision <= 9   | int32              | decimal4              |
 | 10 <= precision <= 18 | int64              | decimal8              |
 | 19 <= precision <= 38 | int128             | decimal16             |
-| > 38                  | Not supported      |                       |
+| > 38                  | 不支援             |                       |
 
-## String values must be UTF-8 encoded {#string-values-must-be-utf-8-encoded}
+## 字串值必須為 UTF-8 編碼 {#string-values-must-be-utf-8-encoded}
 
-All strings within the Variant binary format must be UTF-8 encoded.
-This includes the dictionary key string values, the "short string" values, and the "long string" values.
+Variant 二進位格式中的所有字串都必須是 UTF-8 編碼。這包括字典的鍵字串值、「short string」值，以及「long string」值。
 
-## Object field ID order and uniqueness {#object-field-id-order-and-uniqueness}
+## 物件欄位 ID 的順序與唯一性 {#object-field-id-order-and-uniqueness}
 
-For objects, field IDs and offsets must be listed in the order of the corresponding field names, sorted lexicographically (using unsigned byte ordering for UTF-8).
-Note that the field values themselves are not required to follow this order.
-As a result, offsets will not necessarily be listed in ascending order.
-The field values are not required to be in the same order as the field IDs, to enable flexibility when constructing Variant values.
+對於物件，欄位 ID 與偏移量必須依其對應欄位名稱的順序列出，並以字典序排序（對 UTF-8 採用無號位元組順序）。請注意，欄位值本身不需要遵循此順序。因此，偏移量未必按遞增順序列出。為了在建構 Variant 值時保有彈性，欄位值也不需要與欄位 ID 的順序相同。
 
-An implementation may rely on this field ID order in searching for field names.
-E.g. a binary search on field IDs (combined with metadata lookups) may be used to find a field with a given name.
+實作可以依賴此欄位 ID 順序來搜尋欄位名稱。例如，可以對欄位 ID 進行二分搜尋（並結合中繼資料查詢），以找出具有特定名稱的欄位。
 
-Field names are case-sensitive.
-Field names are required to be unique for each object.
-It is an error for an object to contain two fields with the same name, whether or not they have distinct dictionary IDs.
+欄位名稱區分大小寫。每個物件的欄位名稱都必須唯一。若物件包含兩個同名欄位，無論它們的字典 ID 是否不同，都屬於錯誤。
 
-## Versions and extensions {#versions-and-extensions}
+## 版本與擴充 {#versions-and-extensions}
 
-An implementation is not expected to parse a Variant value whose metadata version is higher than the version supported by the implementation.
-However, new types may be added to the specification without incrementing the version ID.
-In such a situation, an implementation should be able to read the rest of the Variant value if desired.
+實作無須解析中繼資料版本高於其所支援版本的 Variant 值。然而，規格可能在不遞增版本 ID 的情況下新增型別。在此情況下，若有需要，實作應能讀取該 Variant 值的其餘部分。
 
 ## Shredding {#shredding}
 
-A single Variant object may have poor read performance when only a small subset of fields are needed.
-A better approach is to create separate columns for individual fields, referred to as shredding or subcolumnarization.
-[VariantShredding.md](variantshredding.md) describes the Variant shredding specification in Parquet.
+當只需要少數欄位時，單一 Variant 物件的讀取效能可能很差。較好的做法是為個別欄位建立獨立的欄位，這稱為 shredding 或 subcolumnarization。[VariantShredding.md](variantshredding.md) 描述了 Parquet 中的 Variant shredding 規格。

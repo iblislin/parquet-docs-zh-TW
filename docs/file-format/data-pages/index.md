@@ -1,27 +1,20 @@
 ---
-title: "Data Pages"
-linkTitle: "Data Pages"
+title: "資料頁"
+linkTitle: "資料頁"
 weight: 7
 ---
 
-For data pages, the 3 pieces of information are encoded back to back, after the page
-header. No padding is allowed in the data page.
-In order we have:
- 1. repetition levels data
- 1. definition levels data
- 1. encoded values
+對於資料頁（data page）而言，三項資訊會在頁標頭（page header）之後首尾相接地編碼，資料頁內不允許任何填充（padding）。依序為：
+ 1. repetition levels（重複層級）資料
+ 1. definition levels（定義層級）資料
+ 1. 已編碼的值
 
-The value of `uncompressed_page_size` specified in the header is for all the 3 pieces combined.
+標頭中指定的 `uncompressed_page_size` 值，是這三個部分合計的大小。
 
-The encoded values for the data page is always required.  The definition and repetition levels
-are optional, based on the schema definition.  If the column is not nested (i.e.
-the path to the column has length 1), we do not encode the repetition levels (it would
-always have the value 1).  For data that is required, the definition levels are
-skipped (if encoded, it will always have the value of the max definition level).
+資料頁的已編碼值一律必要。definition levels 與 repetition levels 是否存在，則依結構描述（schema）的定義而定，屬於可選項。若欄位不是巢狀的（也就是欄位路徑長度為 1），就不編碼 repetition levels，因為它的值永遠是 1。對於必填（required）的資料，則會略過 definition levels（若有編碼，其值一定是最大的 definition level）。
 
-For example, in the case where the column is non-nested and required, the data in the
-page is only the encoded values.
+例如，若欄位是非巢狀且必填，頁（page）中的資料就只有已編碼的值。
 
-The supported encodings are described in Encodings.md
+支援的編碼方式記載於 Encodings.md。
 
-The supported compression codecs are described in Compression.md
+支援的壓縮編解碼器記載於 Compression.md。

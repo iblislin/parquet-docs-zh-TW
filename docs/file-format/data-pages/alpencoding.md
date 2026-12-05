@@ -1,17 +1,14 @@
 ---
-title: "ALP Encoding"
-linkTitle: "ALP Encoding"
+title: "ALP 編碼"
+linkTitle: "ALP 編碼"
 weight: 2
 ---
 
-This file contains the detailed specification of the
-[ALP encoding](encodings.md#ALP) (`ALP = 10`).
+本檔案詳細說明 [ALP 編碼](encodings.md#ALP)（`ALP = 10`）的規格。
 
-## Overview {#overview}
+## 概覽 {#overview}
 
-For each data page, ALP encoding consists of a header followed by an offset array
-and one or more encoded vectors (batches of values). Each vector contains up to
-`vector_size` elements (default 1024).
+每個資料頁（data page）的 ALP 編碼由一個標頭、一個偏移陣列（offset array）與一或多個已編碼的向量（vector，即一批值）組成。每個向量最多包含 `vector_size` 個元素（預設為 1024）。
 
 ```
 +-------------+-----------------------------+--------------------------------------+
@@ -23,10 +20,7 @@ and one or more encoded vectors (batches of values). Each vector contains up to
 +-------------+------+------+-----+---------+----------+----------+-----+----------+
 ```
 
-The compression pipeline below describes *one* way to produce a conforming
-vector. It is informative, not normative: an encoder may use any strategy as long
-as it emits the byte layout defined in [Page Layout](#page-layout). Only that
-byte layout and the [Decoding](#decoding) procedure are normative.
+下方的壓縮流程描述的是產生符合規範之向量的*一種*方式。此說明屬於資訊性內容，並非規範性內容：只要編碼器輸出的是 [頁配置](#page-layout) 中定義的位元組配置，它可以採用任何策略。只有該位元組配置與 [解碼](#decoding) 程序屬於規範性內容。
 
 ```
                     Input: float/double array
@@ -62,14 +56,13 @@ byte layout and the [Decoding](#decoding) procedure are normative.
                    Output: Serialized vector bytes
 ```
 
-The `fast_round` used in step 2 is one recommended rounding technique, described in
-[Fast Rounding](#fast-rounding) below; it is informative, not normative.
+第 2 步所用的 `fast_round` 是一種建議的四捨五入技術，詳見下方的 [快速捨入](#fast-rounding)；此為資訊性內容，並非規範性內容。
 
-## Page Layout {#page-layout}
+## 頁配置 {#page-layout}
 
-### Header (7 bytes) {#header-7-bytes}
+### 標頭（7 位元組） {#header-7-bytes}
 
-All multi-byte values are stored in little-endian order.
+所有多位元組的值皆以小端序（little-endian）儲存。
 
 ```
  Byte:         0                1              2         3    4    5    6
@@ -79,44 +72,28 @@ All multi-byte values are stored in little-endian order.
        +----------------+---------------+--------------+----+----+----+----+
 ```
 
-| Offset | Field | Size | Type | Description |
+| 偏移 | 欄位 | 大小 | 型別 | 說明 |
 |--------|-------|------|------|-------------|
-| 0 | compression_mode | 1 byte | uint8 | Compression mode (0 = ALP). Reserved for future variants (e.g., ALP-RD). |
-| 1 | integer_encoding | 1 byte | uint8 | Integer encoding (must be 0 = FOR + bit-packing) |
-| 2 | log_vector_size | 1 byte | uint8 | log2(vector\_size). Must be in the inclusive range \[3, 15\]. Recommended default: 10 (vector size 1024) |
-| 3 | num_elements | 4 bytes | int32 | Total number of non-null floating-point values in the page |
+| 0 | compression_mode | 1 位元組 | uint8 | 壓縮模式（0 = ALP）。保留給未來的變體（例如 ALP-RD）。 |
+| 1 | integer_encoding | 1 位元組 | uint8 | 整數編碼（必須為 0 = FOR + 位元包裝（bit packing））。 |
+| 2 | log_vector_size | 1 位元組 | uint8 | log2(vector\_size)。必須位於閉區間 \[3, 15\] 內。建議預設值為 10（向量大小 1024）。 |
+| 3 | num_elements | 4 位元組 | int32 | 頁（page）中非空（non-null）浮點值的總數。 |
 
-The number of vectors is `ceil(num_elements / vector_size)`. The last vector may
-contain fewer than `vector_size` elements.
+向量的數量為 `ceil(num_elements / vector_size)`。最後一個向量所含的元素可能少於 `vector_size` 個。
 
-**Note:** The number of elements per vector is NOT stored in the header — it is
-derived: `vector_size` for all vectors except the last, which may be smaller.
+**註：** 每個向量的元素數量*不*儲存於標頭中，它是推導而來的：除最後一個向量可能較小外，其餘所有向量皆為 `vector_size`。
 
-### Offset Array {#offset-array}
+### 偏移陣列 {#offset-array}
 
-Immediately following the header is an array of `num_vectors` little-endian uint32
-values. Each offset gives the byte position of the corresponding vector's data,
-measured from the start of the offset array itself.
+標頭之後緊接著一個由 `num_vectors` 個小端序 uint32 值組成的陣列。每個偏移量給出對應向量資料的位元組位置，並以偏移陣列本身的起點為基準計算。
 
-The first offset always equals `num_vectors * 4` (pointing just past the offset array).
-Each subsequent offset equals the previous offset plus the stored size of the
-previous vector. No padding is inserted between vectors.
+第一個偏移量一律等於 `num_vectors * 4`（指向偏移陣列之後的位置）。之後每個偏移量等於前一個偏移量，加上前一個向量的儲存大小。向量之間不插入任何填充（padding）。
 
-Offsets are relative to the start of the offset array. A vector's absolute byte
-position is `alp_data_start + 7 + offset`, where `alp_data_start` is the first
-byte of the ALP header within the *decoded* page data — that is, after the page
-has been decompressed and after any repetition/definition levels — and `7` is the
-size of the ALP header. (When the page is uncompressed and carries no repetition
-or definition levels, `alp_data_start` coincides with the first byte after the
-page's Thrift header.)
+偏移量是相對於偏移陣列起點的值。向量的絕對位元組位置為 `alp_data_start + 7 + offset`，其中 `alp_data_start` 是*解碼後*頁資料中 ALP 標頭的第一個位元組，也就是頁經過解壓縮、並扣除任何 repetition level（重複層級）或 definition level（定義層級）之後的位置；而 `7` 是 ALP 標頭的大小。（當頁未壓縮，且不含 repetition level 或 definition level 時，`alp_data_start` 會與頁的 Thrift 標頭之後的第一個位元組重合。）
 
-### Vector Format {#vector-format}
+### 向量格式 {#vector-format}
 
-Each vector is self-describing and contains the encoding parameters, FOR metadata,
-bit-packed encoded values, and exception data. The layout described here applies
-when `compression_mode` = 0 (ALP) and `integer_encoding` = 0 (FOR + bit-packing);
-future modes may define different vector contents and need not include `AlpInfo`
-or `ForInfo`.
+每個向量都是自描述的，包含編碼參數、FOR 中繼資料、位元包裝後的已編碼值，以及例外資料。此處描述的配置適用於 `compression_mode` = 0（ALP）且 `integer_encoding` = 0（FOR + 位元包裝）的情況；未來的模式可能定義不同的向量內容，且不一定包含 `AlpInfo` 或 `ForInfo`。
 
 ```
 <----------- Vector Header -----------><----------------------- Data Section ----------------------->
@@ -126,27 +103,24 @@ or `ForInfo`.
 +-------------------+-----------------+-------------------+---------------------+-------------------+
 ```
 
-The first two components (`AlpInfo` and `ForInfo`) form the *vector header*; the
-remaining three (`PackedValues`, `ExceptionPositions`, `ExceptionValues`) form the
-*data section*.
+前兩個元件（`AlpInfo` 與 `ForInfo`）構成*向量標頭*；其餘三個元件（`PackedValues`、`ExceptionPositions`、`ExceptionValues`）構成*資料區段*。
 
-Vector header sizes:
-| Type   | AlpInfo | ForInfo | Total Header |
+向量標頭大小：
+| 類型   | AlpInfo | ForInfo | 標頭總計     |
 |--------|---------|---------|--------------|
-| FLOAT  | 4 bytes | 5 bytes | 9 bytes      |
-| DOUBLE | 4 bytes | 9 bytes | 13 bytes     |
+| FLOAT  | 4 位元組 | 5 位元組 | 9 位元組      |
+| DOUBLE | 4 位元組 | 9 位元組 | 13 位元組     |
 
-Data section sizes:
-| Section             | Size Formula                | Description                  |
+資料區段大小：
+| 區段                | 大小公式                    | 說明                         |
 |---------------------|-----------------------------|------------------------------|
-| PackedValues        | ceil(num\_elements\_in\_vector * bit\_width / 8) | Bit-packed delta values      |
-| ExceptionPositions  | num\_exceptions * 2 bytes   | uint16 indices of exceptions |
-| ExceptionValues     | num\_exceptions * sizeof(encoded type) (float=4 and double=8) | Original values, stored as their exact IEEE-754 bits (NaN not canonicalized) |
+| PackedValues        | ceil(num\_elements\_in\_vector * bit\_width / 8) | 位元包裝後的 delta 值      |
+| ExceptionPositions  | num\_exceptions * 2 位元組  | 例外值的 uint16 索引         |
+| ExceptionValues     | num\_exceptions * sizeof(encoded type)（float=4 與 double=8） | 原始值，以其精確的 IEEE-754 位元樣式儲存（NaN 不做正規化） |
 
-Here `bit_width` and `num_exceptions` are read from the vector header (`ForInfo`
-and `AlpInfo` respectively), described below.
+此處的 `bit_width` 與 `num_exceptions` 分別從向量標頭中的 `ForInfo` 與 `AlpInfo` 讀取，詳述如下。
 
-#### AlpInfo (4 bytes, both types) {#alpinfo-4-bytes-both-types}
+#### AlpInfo（4 位元組，兩種類型皆同） {#alpinfo-4-bytes-both-types}
 
 ```
  Byte:    0           1          2       3
@@ -156,13 +130,13 @@ and `AlpInfo` respectively), described below.
        +----------+----------+---------+---------+
 ```
 
-| Offset | Field | Size | Type | Description |
+| 偏移 | 欄位 | 大小 | 型別 | 說明 |
 |--------|-------|------|------|-------------|
-| 0 | exponent | 1 byte | uint8 | Power-of-10 exponent *e*. Range: \[0, 10\] for FLOAT, \[0, 18\] for DOUBLE. |
-| 1 | factor | 1 byte | uint8 | Power-of-10 factor *f*. Range: \[0, *e*\]. |
-| 2 | num_exceptions | 2 bytes | uint16 | Number of exception values in this vector. |
+| 0 | exponent | 1 位元組 | uint8 | 10 的次方指數 *e*。範圍：FLOAT 為 \[0, 10\]，DOUBLE 為 \[0, 18\]。 |
+| 1 | factor | 1 位元組 | uint8 | 10 的次方因子 *f*。範圍：\[0, *e*\]。 |
+| 2 | num_exceptions | 2 位元組 | uint16 | 此向量中例外值的數量。 |
 
-#### ForInfo for FLOAT (5 bytes) {#forinfo-for-float-5-bytes}
+#### FLOAT 的 ForInfo（5 位元組） {#forinfo-for-float-5-bytes}
 
 ```
  Byte:    0    1    2    3       4
@@ -172,12 +146,12 @@ and `AlpInfo` respectively), described below.
        +----+----+----+----+-----------+
 ```
 
-| Offset | Field | Size | Type | Description |
+| 偏移 | 欄位 | 大小 | 型別 | 說明 |
 |--------|-------|------|------|-------------|
-| 0 | frame_of_reference | 4 bytes | int32 | Minimum encoded integer in the vector |
-| 4 | bit_width | 1 byte | uint8 | Bits per packed value. Range: \[0, 32\]. |
+| 0 | frame_of_reference | 4 位元組 | int32 | 向量中已編碼整數的最小值 |
+| 4 | bit_width | 1 位元組 | uint8 | 每個打包值的位元數。範圍：\[0, 32\]。 |
 
-#### ForInfo for DOUBLE (9 bytes) {#forinfo-for-double-9-bytes}
+#### DOUBLE 的 ForInfo（9 位元組） {#forinfo-for-double-9-bytes}
 
 ```
  Byte:    0    1    2    3    4    5    6    7       8
@@ -187,45 +161,30 @@ and `AlpInfo` respectively), described below.
        +----+----+----+----+----+----+----+----+-----------+
 ```
 
-| Offset | Field | Size | Type | Description |
+| 偏移 | 欄位 | 大小 | 型別 | 說明 |
 |--------|-------|------|------|-------------|
-| 0 | frame_of_reference | 8 bytes | int64 | Minimum encoded long in the vector |
-| 8 | bit_width | 1 byte | uint8 | Bits per packed value. Range: \[0, 64\]. |
+| 0 | frame_of_reference | 8 位元組 | int64 | 向量中已編碼的 long 值的最小值 |
+| 8 | bit_width | 1 位元組 | uint8 | 每個打包值的位元數。範圍：\[0, 64\]。 |
 
 #### PackedValues {#packedvalues}
 
-The FOR-encoded deltas, bit-packed into `ceil(num_elements_in_vector * bit_width / 8)` bytes.
-Values are bit-packed using the same LSB-first packing order as the
-[RLE/Bit-Packing Hybrid](encodings.md#RLE) encoding. When the total number of packed bits is
-not a multiple of 8, the final byte is padded with zero bits in its most
-significant positions.
+以 FOR 編碼的差值，位元包裝為 `ceil(num_elements_in_vector * bit_width / 8)` 個位元組。值的位元包裝順序與 [RLE/位元包裝混合編碼](encodings.md#RLE) 所用的 LSB 優先順序相同。當打包的位元總數不是 8 的倍數時，最後一個位元組會在其最高有效位（most significant）的位置以零位元填充。
 
-Each delta is `encoded[i] - frame_of_reference`, computed in unsigned (wrapping)
-arithmetic and stored as an unsigned integer. Computing it as unsigned avoids
-signed-integer overflow when the vector's range (`max - min`) exceeds the signed
-maximum of the encoded type, and it means no sign extension is applied when
-unpacking. Because `frame_of_reference` is the minimum encoded integer in the
-vector, every delta is non-negative.
+每個差值為 `encoded[i] - frame_of_reference`，以無符號的（環繞（wrapping））算術計算，並儲存為無符號整數。以無符號方式計算，可避免當向量的範圍（`max - min`）超過已編碼型別的有符號最大值時發生有符號整數溢位，而且解包時也不會進行符號擴充。由於 `frame_of_reference` 是向量中已編碼整數的最小值，每個差值都是非負的。
 
-If `bit_width` is 0, no bytes are stored (all deltas are zero, meaning all encoded
-integers are equal to `frame_of_reference`).
+若 `bit_width` 為 0，則不儲存任何位元組（所有差值皆為零，亦即所有已編碼整數都等於 `frame_of_reference`）。
 
 #### ExceptionPositions {#exceptionpositions}
 
-An array of `num_exceptions` little-endian uint16 values, each giving
-the 0-based index within the vector of an exception value.
+由 `num_exceptions` 個小端序 uint16 值組成的陣列，每個值給出例外值在向量內從 0 開始計算的索引。
 
 #### ExceptionValues {#exceptionvalues}
 
-An array of `num_exceptions` values in the original floating-point type
-(4 bytes little-endian IEEE 754 for FLOAT, 8 bytes for DOUBLE), stored in
-the same order as the corresponding positions. Each value is stored as its exact
-IEEE 754 bit pattern; implementations MUST NOT canonicalize NaN or otherwise alter
-the bits, so that decoding reproduces the original value bit-for-bit.
+由 `num_exceptions` 個原始浮點型別的值組成的陣列（FLOAT 為 4 位元組的小端序 IEEE 754，DOUBLE 為 8 位元組），其順序與對應的位置相同。每個值都以其精確的 IEEE 754 位元樣式儲存；實作*不得*對 NaN 進行正規化，也不得以其他方式改變位元，以使解碼能逐位元還原原始值。
 
-## Encoding {#encoding}
+## 編碼 {#encoding}
 
-### Encoding Formula {#encoding-formula}
+### 編碼公式 {#encoding-formula}
 
 ```
 +-------------------------------------------------------------------+
@@ -237,99 +196,63 @@ the bits, so that decoding reproduces the original value bit-for-bit.
 +-------------------------------------------------------------------+
 ```
 
-The formula uses two separate multiplications (not a single multiplication by
-`10^(e-f)`, and not division). This is a requirement of the **decode** path, which
-is normative: to reconstruct a value every reader MUST compute
-`decoded = encoded * 10^f * 10^(-e)` using the same two-step multiplication and the
-same power-of-10 constants, so that all implementations reproduce the stored value
-bit-for-bit. The power-of-10 constants MUST be the correctly-rounded IEEE 754
-values of the decimal literals `1e0`, `1e1`, ..., `1e18` and `1e-1`, `1e-2`, ...,
-`1e-18` as defined by the decimal-to-binary conversion in IEEE 754-2008 §5.12.2.
-Implementations MUST NOT compute these constants at runtime via `pow()` or
-equivalent functions, which are not guaranteed to be correctly rounded.
+此公式使用兩次獨立的乘法（而非單一次乘以 `10^(e-f)`，也不是除法）。這是**解碼**路徑的要求，屬於規範性內容：為了重建數值，每個讀取端*必須*以相同的兩步驟乘法與相同的 10 的次方常數計算 `decoded = encoded * 10^f * 10^(-e)`，使所有實作都能逐位元重現儲存的數值。10 的次方常數*必須*是十進位字面值 `1e0`、`1e1`、...、`1e18` 以及 `1e-1`、`1e-2`、...、`1e-18` 的正確捨入 IEEE 754 值，其定義見 IEEE 754-2008 §5.12.2 的十進位與二進位轉換。實作*不得*在執行期透過 `pow()` 或等效函式計算這些常數，因為這些函式不保證正確捨入。
 
-The **encode** direction — mapping each value to the integer it will be stored as,
-via `fast_round(value * 10^e * 10^(-f))` — is informative, not normative. An
-encoder MAY choose that integer by any means, because every value is checked
-against the normative decode above and any value that does not round-trip exactly
-is stored as an exception. The rounding method therefore affects only compression
-ratio and exception count, never correctness or what a reader decodes. The
-`fast_round` technique below is one recommended implementation.
+**編碼**方向（即透過 `fast_round(value * 10^e * 10^(-f))` 將每個值映射為其將被儲存的整數）屬於資訊性內容，並非規範性內容。編碼器*可以*以任何方式選擇該整數，因為每個值都會經過上述規範性的解碼檢查，任何無法精確往返的值都會被儲存為例外值。因此，捨入方法只影響壓縮率與例外數量，絕不影響正確性或讀取端解碼出的結果。下方的 `fast_round` 技術是一種建議的實作方式。
 
-### Fast Rounding (informative) {#fast-rounding-informative}
+### 快速捨入（資訊性） {#fast-rounding-informative}
 
-`fast_round` recovers the integer intended by `value * 10^e * 10^(-f)` — which
-carries floating-point rounding noise — by rounding it to the nearest integer
-(ties to even), without a division or a call to a library rounding function. It is
-**not** normative: an encoder MAY use any rounding method, since values that do not
-round-trip under the normative decode are stored as exceptions.
+`fast_round` 透過將 `value * 10^e * 10^(-f)` 捨入到最接近的整數（偶數捨入，ties to even），還原該運算所意圖的整數。此運算帶有浮點捨入雜訊，且不需要除法，也不需要呼叫函式庫的捨入函式。它**不是**規範性內容：編碼器*可以*使用任何捨入方法，因為在規範性解碼下無法精確往返的值會被儲存為例外值。
 
-The technique adds then subtracts a "magic number" (a power of two large enough to
-discard the fractional bits), leaving the nearest integer. Implementations vary:
-some apply it in a single branch-free form, others add a sign test.
+此技術先加上再減去一個「幻數」（magic number，即一個足夠大、能捨去小數位元的 2 的次方），剩下的即為最接近的整數。實作方式各有不同：有些以單一、無分支的形式套用，有些則加入符號判斷。
 
-| Type   | Magic Number                      | Formula (value &ge; 0)           | Formula (value &lt; 0)           |
+| 類型   | 幻數（magic number）              | 公式（value &ge; 0）             | 公式（value &lt; 0）             |
 |--------|-----------------------------------|----------------------------------|----------------------------------|
 | FLOAT  | 2^23 = 8,388,608                 | `(int32_t)((value + magic) - magic)` | `(int32_t)((value - magic) + magic)` |
 | DOUBLE | 2^52 = 4,503,599,627,370,496     | `(int64_t)((value + magic) - magic)` | `(int64_t)((value - magic) + magic)` |
 
-The `value ± magic` operations must be evaluated in the value's own precision
-(FLOAT in binary32, DOUBLE in binary64); only the final cast converts to an integer.
-The two forms round some large-magnitude inputs differently, but since any value
-that fails to round-trip is stored as an exception, the choice affects only
-compression ratio, never correctness.
+`value ± magic` 運算必須以數值本身的精度計算（FLOAT 為 binary32，DOUBLE 為 binary64）；只有最後的型別轉換才會轉為整數。兩種形式對某些絕對值很大的輸入捨入結果不同，但由於任何無法精確往返的值都會被儲存為例外值，因此選擇只影響壓縮率，絕不影響正確性。
 
-### Parameter Selection {#parameter-selection}
+### 參數選擇 {#parameter-selection}
 
-Any valid (exponent, factor) pair produces a correct encoding — the decoder is
-agnostic to the selection strategy, and the exception mechanism guarantees
-round-trip fidelity regardless of which pair is chosen. The choice only affects
-compression ratio.
+任何合法的（exponent, factor）配對都能產生正確的編碼。解碼器不在意選擇策略為何，而且無論選擇哪一組配對，例外機制都能保證往返的忠實性。此選擇只影響壓縮率。
 
-The encoder SHOULD select the (exponent, factor) pair that produces the smallest
-encoded output. A simple heuristic is to minimize exception count; a more precise
-approach accounts for both bit-width and exception overhead.
+編碼器應（SHOULD）選擇能產生最小編碼輸出的（exponent, factor）配對。一種簡單的啟發式（heuristic）方法是將例外數量降到最低；較精確的做法則同時考量位元寬度與例外的額外開銷。
 
-Valid combinations satisfy 0 &le; factor &le; exponent:
+合法組合須滿足 0 &le; factor &le; exponent：
 
-| Type   | Max Exponent | Total Combinations |
+| 類型   | 最大 Exponent | 組合總數            |
 |--------|--------------|--------------------|
 | FLOAT  | 10           | 66                 |
 | DOUBLE | 18           | 190                |
 
-To avoid the cost of exhaustive search on every vector, implementations
-can use a sampling approach. One such approach, described in the paper, is to
-select up to 5 candidate (exponent, factor) combinations (the "encoding preset")
-at the start of each column chunk, and when encoding each vector,
-evaluate each candidate for the best compression.
+為避免對每個向量都進行窮舉搜尋的成本，實作可以採用抽樣（sampling）方法。論文中描述的一種此類方法是：在每個欄區塊（column chunk）開始時，選出最多 5 組候選的（exponent, factor）組合（即「編碼預設」，encoding preset），並在編碼每個向量時，評估各候選組合以找出最佳壓縮結果。
 
-Suggested sampling parameters (from the paper):
+論文建議的抽樣參數：
 
-| Parameter            | Value | Description                         |
+| 參數                 | 值    | 說明                                |
 |----------------------|-------|-------------------------------------|
-| Sample Size          | 256   | Values sampled per vector           |
-| Max Combinations     | 5     | Best (e,f) pairs kept in preset     |
-| Sample Vectors       | 8     | Vectors sampled per row group       |
+| 抽樣大小             | 256   | 每個向量抽樣的值數                  |
+| 組合上限             | 5     | 保留於預設中的最佳 (e,f) 配對       |
+| 抽樣向量數           | 8     | 每個列群組（row group）中抽樣的向量數       |
 
-### Exception Detection {#exception-detection}
+### 例外偵測 {#exception-detection}
 
-A value becomes an exception if any of the following is true:
+只要符合下列任一條件，該值即成為例外值：
 
-| Condition          | Example                    | Reason                           |
+| 條件               | 範例                       | 原因                             |
 |--------------------|----------------------------|----------------------------------|
-| NaN                | `NaN`                      | Cannot convert to integer        |
-| Infinity           | `+Inf`, `-Inf`             | Cannot convert to integer        |
-| Negative zero      | `-0.0`                     | Would become `+0.0` after encoding |
-| Out of range       | scaled value outside int32 (FLOAT) or int64 (DOUBLE) | Exceeds target integer type range |
-| Round-trip failure  | `0.333...` with e=1, f=0  | `decode(encode(v)) != v`         |
+| NaN                | `NaN`                      | 無法轉換為整數                   |
+| 無限大             | `+Inf`, `-Inf`             | 無法轉換為整數                   |
+| 負零               | `-0.0`                     | 編碼後會變成 `+0.0`              |
+| 超出範圍           | 縮放後的值超出 int32（FLOAT）或 int64（DOUBLE）的範圍 | 超過目標整數型別的範圍 |
+| 往返失敗           | e=1、f=0 時的 `0.333...`   | `decode(encode(v)) != v`         |
 
-Exception values at positions in the vector are replaced with a placeholder
-(the encoded integer of the first non-exception value, or 0 if all values
-are exceptions) before FOR encoding. This keeps the FOR range tight.
+在進行 FOR 編碼之前，向量中位於例外值位置的值會以佔位（placeholder，即第一個非例外值的已編碼整數；若所有值皆為例外，則為 0）取代。這能讓 FOR 的範圍保持緊湊。
 
-### Example: Frame of Reference and Bit-Packing {#example-frame-of-reference-and-bit-packing}
+### 範例：Frame of Reference 與位元包裝 {#example-frame-of-reference-and-bit-packing}
 
-Given the following data after decimal encoding and exception substitution:
+以下為經過十進位編碼與例外替換後的資料：
 
 ```
 +---------------------------------------------------------------------+
@@ -341,16 +264,16 @@ Given the following data after decimal encoding and exception substitution:
 +---------------------------------------------------------------------+
 ```
 
-| Step                   | Formula                               | Example                     |
+| 步驟                   | 公式                                  | 範例                        |
 |------------------------|---------------------------------------|-----------------------------|
-| 1. Find min            | min\_val = min(encoded\[:\])          | 12                          |
-| 2. Compute deltas      | delta\[i\] = encoded\[i\] - min\_val | \[111, 444, 777, 0\]       |
-| 3. Calculate bit width | bit\_width = ceil(log2(max\_delta+1)) | ceil(log2(778)) = 10       |
-| 4. Pack values         | Each value uses bit\_width bits       | 4 * 10 = 40 bits = 5 bytes |
+| 1. 找出最小值          | min\_val = min(encoded\[:\])          | 12                          |
+| 2. 計算差值            | delta\[i\] = encoded\[i\] - min\_val | \[111, 444, 777, 0\]       |
+| 3. 計算位元寬度        | bit\_width = ceil(log2(max\_delta+1)) | ceil(log2(778)) = 10       |
+| 4. 打包值              | 每個值使用 bit\_width 個位元          | 4 * 10 = 40 位元 = 5 位元組 |
 
-Special case: If all values are identical, bit\_width = 0 and no packed data is stored.
+特殊情況：若所有值皆相同，則 bit\_width = 0，且不儲存任何打包資料。
 
-## Decoding {#decoding}
+## 解碼 {#decoding}
 
 ```
                     Input: Serialized vector bytes
@@ -383,62 +306,60 @@ Special case: If all values are identical, bit\_width = 0 and no packed data is 
                   Output: Original float/double array
 ```
 
-For each vector:
+對每個向量：
 
-1. Read AlpInfo and ForInfo from the vector header.
-2. Unpack `bit_width`-bit integers from PackedValues.
-3. Add `frame_of_reference` to each unpacked integer.
-4. Decode: multiply each integer by `10^factor` then by `10^(-exponent)`.
-5. Patch exceptions: for each (position, value) in the exception arrays,
-   overwrite the decoded output at that position with the stored value.
+1. 從向量標頭讀取 AlpInfo 與 ForInfo。
+2. 從 PackedValues 解包出 `bit_width` 位元的整數。
+3. 將 `frame_of_reference` 加到每個解包出的整數上。
+4. 解碼：先將每個整數乘以 `10^factor`，再乘以 `10^(-exponent)`。
+5. 修補例外：對於例外陣列中的每個 (position, value) 配對，以儲存的值覆寫解碼輸出中該位置的值。
 
-## Worked Example: Exceptions and Non-Zero Factor {#worked-example-exceptions-and-non-zero-factor}
+## 實作範例：例外與非零 factor {#worked-example-exceptions-and-non-zero-factor}
 
-**Input:** `double values[4] = { 1500.0, NaN, 2500.0, 333.5 }`
+**輸入：** `double values[4] = { 1500.0, NaN, 2500.0, 333.5 }`
 
-Best encoding found: (exponent=4, factor=3). This means:
+找到的最佳編碼為（exponent=4, factor=3）。這表示：
 `encoded = fast_round(value * 10^4 * 10^(-3)) = fast_round(value * 10)`
 
-**Step 1: Decimal Encoding**
+**步驟 1：十進位編碼**
 
-| Index | Value   | value * 10^4 * 10^(-3) | Rounded | Decoded: rounded * 10^3 * 10^(-4) | Exception? |
+| 索引  | 值      | value * 10^4 * 10^(-3) | 捨入後  | 解碼：rounded * 10^3 * 10^(-4)     | 例外？     |
 |-------|---------|------------------------|---------|------------------------------------|------------|
-| 0     | 1500.0  | 15000.0                | 15000   | 1500.0                             | No         |
-| 1     | NaN     | -                      | -       | -                                  | Yes (NaN)  |
-| 2     | 2500.0  | 25000.0                | 25000   | 2500.0                             | No         |
-| 3     | 333.5   | 3335.0                 | 3335    | 333.5                              | No         |
+| 0     | 1500.0  | 15000.0                | 15000   | 1500.0                             | 否         |
+| 1     | NaN     | -                      | -       | -                                  | 是（NaN）  |
+| 2     | 2500.0  | 25000.0                | 25000   | 2500.0                             | 否         |
+| 3     | 333.5   | 3335.0                 | 3335    | 333.5                              | 否         |
 
-**Step 2: Handle Exceptions**
+**步驟 2：處理例外**
 
-Exception positions: \[1\]
-Exception values: \[NaN\]
-Placeholder: 15000 (first non-exception encoded value)
-Encoded with placeholders: \[15000, 15000, 25000, 3335\]
+例外位置：\[1\]
+例外值：\[NaN\]
+佔位值：15000（第一個非例外的已編碼值）
+以佔位值編碼後：\[15000, 15000, 25000, 3335\]
 
-**Step 3: Frame of Reference**
+**步驟 3：Frame of Reference**
 
-| Encoded            | min = 3335 | Delta |
+| 已編碼值            | min = 3335 | 差值  |
 |--------------------|------------|-------|
 | 15000              | -          | 11665 |
-| 15000 (placeholder)| -          | 11665 |
+| 15000（佔位）       | -          | 11665 |
 | 25000              | -          | 21665 |
 | 3335               | -          | 0     |
 
-**Step 4: Bit Packing**
+**步驟 4：位元包裝**
 
-max\_delta = 21665, bit\_width = ceil(log2(21666)) = 15 bits,
-packed\_size = ceil(4 * 15 / 8) = 8 bytes
+max\_delta = 21665, bit\_width = ceil(log2(21666)) = 15 位元，
+packed\_size = ceil(4 * 15 / 8) = 8 位元組
 
-**Serialized Vector:**
+**序列化後的向量：**
 
-| Section             | Content                                          | Size     |
+| 區段                | 內容                                             | 大小     |
 |---------------------|--------------------------------------------------|----------|
-| AlpInfo             | e=4, f=3, num\_exceptions=1                      | 4 bytes  |
-| ForInfo             | frame\_of\_reference=3335, bit\_width=15          | 9 bytes  |
-| PackedValues        | \[11665, 11665, 21665, 0\] at 15 bits each       | 8 bytes  |
-| ExceptionPositions  | \[1\]                                             | 2 bytes  |
-| ExceptionValues     | \[NaN\]                                           | 8 bytes  |
-| **Total**           |                                                   | **31 bytes** |
+| AlpInfo             | e=4, f=3, num\_exceptions=1                      | 4 位元組 |
+| ForInfo             | frame\_of\_reference=3335, bit\_width=15         | 9 位元組 |
+| PackedValues        | \[11665, 11665, 21665, 0\]，每個 15 位元          | 8 位元組 |
+| ExceptionPositions  | \[1\]                                            | 2 位元組 |
+| ExceptionValues     | \[NaN\]                                          | 8 位元組 |
+| **總計**            |                                                  | **31 位元組** |
 
-Compared to PLAIN encoding (4 * 8 = 32 bytes). With 1024 values, the 13-byte
-vector header becomes negligible and compression ratios of 2-8x are typical.
+與 PLAIN 編碼（4 * 8 = 32 位元組）相比，在 1024 個值的情況下，13 位元組的向量標頭幾乎可以忽略不計，通常可達到 2–8 倍的壓縮率。

@@ -28,6 +28,7 @@
 | `docs/` | 繁體中文譯文，路徑與 `src-en/` 完全相同；MkDocs 從這裡建置網站。尚未翻譯的頁面暫時是英文原文的副本 |
 | `SLUG-MAPPING.md` | 上游路徑（含空白與大小寫）對應到本專案路徑的對照表，以及各頁的官方網址 |
 | `TRANSLATION-TASKS.md` | 翻譯工作分批清單 |
+| [`GLOSSARY.md`](GLOSSARY.md) | 術語表：各頁統一使用的譯法（翻譯前請先閱讀） |
 | `tools/build_src_en.py` | 從上游兩個儲存庫產生 `src-en/` |
 | `tools/gen_nav.py` | 依 `docs/` 各頁 front matter 的 `weight` 與 `linkTitle` 重新產生 `mkdocs.yml` 的 `nav` |
 | `overrides/partials/copyright.html` | 每頁頁尾的「非官方翻譯」聲明與原文連結 |
@@ -42,6 +43,7 @@
   頁面之間的連結靠它定位，標題翻成中文後若沒有它，連結會失效。
 - 程式碼、欄位名稱、檔案路徑、URL 與 Thrift 定義不翻譯；程式碼區塊內的註解可視情況翻譯。
 - 技術名詞第一次出現時，建議以「中文譯名（English term）」呈現；不確定的詞彙保留英文原文，不要自創譯名。
+  Parquet 結構名稱（row group、column chunk、page、footer 等）與 metadata、schema 等詞的統一譯法，一律依[術語表](GLOSSARY.md)。
 - 巢狀清單請用 4 個空白縮排（本站使用的 Python-Markdown 不認 2～3 個空白的巢狀縮排）。
 
 ## 在本機預覽

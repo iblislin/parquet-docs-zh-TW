@@ -1,7 +1,7 @@
 ---
-title: "Sponsor"
-linkTitle: "Sponsor"
+title: "贊助"
+linkTitle: "贊助"
 weight: 3
 ---
 
-[Sponsor](https://www.apache.org/foundation/thanks.html)
+[贊助](https://www.apache.org/foundation/thanks.html)

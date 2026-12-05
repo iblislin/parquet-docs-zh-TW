@@ -1,19 +1,9 @@
 ---
-title: "Error Recovery"
-linkTitle: "Error Recovery"
+title: "錯誤復原"
+linkTitle: "錯誤復原"
 weight: 7
 ---
 
-If the file metadata is corrupt, the file is lost.  If the column metadata is corrupt,
-that column chunk is lost (but column chunks for this column in other row groups are
-okay).  If a page header is corrupt, the remaining pages in that chunk are lost.  If
-the data within a page is corrupt, that page is lost.  The file will be more
-resilient to corruption with smaller row groups.
+如果檔案中繼資料（file metadata）損毀，整個檔案就會遺失。如果欄位中繼資料（column metadata）損毀，該欄區塊（column chunk）就會遺失（但同一欄位在其他列群組中的欄區塊仍然完好）。如果頁標頭（page header）損毀，該欄區塊中剩餘的頁（page）都會遺失。如果頁內的資料損毀，該頁就會遺失。列群組（row group）越小，檔案對損毀的抵抗力就越強。
 
-Potential extension: With smaller row groups, the biggest issue is placing the file
-metadata at the end.  If an error happens while writing the file metadata, all the
-data written will be unreadable.  This can be fixed by writing the file metadata
-every Nth row group.
-Each file metadata would be cumulative and include all the row groups written so
-far.  Combining this with the strategy used for rc or avro files using sync markers,
-a reader could recover partially written files.
+潛在的擴充：當列群組較小時，最大的問題在於檔案中繼資料（file metadata）位於檔案末尾。如果在寫入檔案中繼資料時發生錯誤，所有已寫入的資料都將無法讀取。解決方式是每隔 N 個列群組就寫入一次檔案中繼資料。每一份檔案中繼資料都是累加的，包含到目前為止寫入的所有列群組。若再結合 rc 或 avro 檔案所採用、以 sync marker 為基礎的策略，讀取程式就能復原部分寫入的檔案。

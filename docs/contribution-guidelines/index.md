@@ -1,9 +1,9 @@
 ---
-title: Developer Guide
-linkTitle: Developer Guide
+title: 開發者指南
+linkTitle: 開發者指南
 weight: 10
 description: >
-  All developer resources related to Parquet.
+  所有與 Parquet 相關的開發者資源。
 ---
 
-This section contains the developer specific documentation related to Parquet.
+本節包含與 Parquet 相關、專為開發者撰寫的文件。

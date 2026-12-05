@@ -1,62 +1,32 @@
 ---
-title: "Bloom Filter"
-linkTitle: "Bloom Filter"
+title: "Bloom filter"
+linkTitle: "Bloom filter"
 weight: 7
 ---
 
-### Problem statement {#problem-statement}
-In their current format, column statistics and dictionaries can be used for predicate
-pushdown. Statistics include minimum and maximum value, which can be used to filter out
-values not in the range. Dictionaries are more specific, and readers can filter out values
-that are between min and max but not in the dictionary. However, when there are too many
-distinct values, writers sometimes choose not to add dictionaries because of the extra
-space they occupy. This leaves columns with large cardinalities and widely separated min
-and max without support for predicate pushdown.
+### 問題陳述 {#problem-statement}
+在目前的格式中，欄統計資訊（column statistics）與字典都可以用於謂詞下推（predicate pushdown）。統計資訊包含最小值與最大值，可用來濾除不在範圍內的值。字典則更為精確，讀取端可以濾除那些介於最小值與最大值之間、但不在字典中的值。然而，當相異值（distinct value）過多時，寫入端有時會因字典佔用額外的空間而選擇不加入字典。如此一來，基數（cardinality）很大、且最小值與最大值相距很遠的欄，就無法支援謂詞下推。
 
-A [Bloom filter](https://en.wikipedia.org/wiki/Bloom_filter) is a compact data structure that
-overapproximates a set. It can respond to membership queries with either "definitely no" or
-"probably yes", where the probability of false positives is configured when the filter is
-initialized. Bloom filters do not have false negatives.
+[Bloom filter](https://en.wikipedia.org/wiki/Bloom_filter)是一種精簡的資料結構，會對一個集合做過度近似（overapproximate）。它對成員查詢只會回答「一定不在」或「很可能在」，其中誤判為正（false positive）的機率在過濾器初始化時設定。Bloom filter 不會產生誤否定（false negative）。
 
-Because Bloom filters are small compared to dictionaries, they can be used for predicate
-pushdown even in columns with high cardinality and when space is at a premium.
+由於 Bloom filter 相較於字典很小，即使在高基數的欄位上、且空間十分珍貴時，仍可用於謂詞下推。
 
-### Goal {#goal}
-* Enable predicate pushdown for high-cardinality columns while using less space than
-  dictionaries.
+### 目標 {#goal}
+* 在高基數的欄位上啟用謂詞下推，且使用的空間比字典少。
 
-* Induce no additional I/O overhead when executing queries on columns without Bloom
-  filters attached or when executing non-selective queries.
+* 在沒有附加 Bloom filter 的欄位上執行查詢，或執行非選擇性查詢時，不引入額外的 I/O 負擔。
 
-### Technical Approach {#technical-approach}
+### 技術方法 {#technical-approach}
 
-The section describes split block Bloom filters, which is the first
-(and, at time of writing, only) Bloom filter representation supported
-in Parquet.
+本節說明 split block Bloom filter，這是 Parquet 中第一種（而且在撰寫本文時是唯一一種）受支援的 Bloom filter 表示法。
 
-First we will describe a "block". This is the main component split
-block Bloom filters are composed of.
+首先我們說明「區塊」（block）。這是 split block Bloom filter 的主要組成元件。
 
-Each block is 256 bits, broken up into eight contiguous "words", each
-consisting of 32 bits. Each word is thought of as an array of bits;
-each bit is either "set" or "not set".
+每個區塊為 256 個位元，分成八個相連的「字組」（word），每個字組由 32 個位元組成。每個字組可視為一個位元陣列；每個位元不是「已設定」（set）就是「未設定」（not set）。
 
-When initialized, a block is "empty", which means each of the eight
-component words has no bits set. In addition to initialization, a
-block supports two other operations: `block_insert` and
-`block_check`. Both take a single unsigned 32-bit integer as input;
-`block_insert` returns no value, but modifies the block, while
-`block_check` returns a boolean. The semantics of `block_check` are
-that it must return `true` if `block_insert` was previously called on
-the block with the same argument, and otherwise it returns `false`
-with high probability. For more details of the probability, see below.
+初始化時，區塊為「空」，代表八個組成字組都沒有任何已設定的位元。除了初始化之外，區塊還支援兩個操作：`block_insert` 與 `block_check`。兩者都以單一無號 32 位元整數作為輸入；`block_insert` 不回傳值，但會修改區塊，而 `block_check` 回傳布林值。`block_check` 的語意是：若先前曾對該區塊以相同引數呼叫過 `block_insert`，則它必須回傳 `true`；否則它會以高機率回傳 `false`。機率的詳細說明見下文。
 
-The operations `block_insert` and `block_check` depend on some
-auxiliary artifacts. First, there is a sequence of eight odd unsigned
-32-bit integer constants called the `salt`. Second, there is a method
-called `mask` that takes as its argument a single unsigned 32-bit
-integer and returns a block in which each word has exactly one bit
-set.
+操作 `block_insert` 與 `block_check` 依賴一些輔助元件。首先，有一組八個奇數無號 32 位元整數常數，稱為 `salt`。其次，有一個稱為 `mask` 的方法，它以單一無號 32 位元整數為引數，並回傳一個區塊，其中每個字組恰好只設定一個位元。
 
 ```
 unsigned int32 salt[8] = {0x47b6137bU, 0x44974d91U, 0x8824ad5bU,
@@ -73,20 +43,9 @@ block mask(unsigned int32 x) {
 }
 ```
 
-Since there are eight words in the block and eight integers in the
-salt, there is a correspondence between them. To set a bit in the nth
-word of the block, `mask` first multiplies its argument by the nth
-integer in the `salt`, keeping only the least significant 32 bits of
-the 64-bit product, then divides that 32-bit unsigned integer by 2 to
-the 27th power, denoted above using the C language's right shift
-operator "`>>`". The resulting integer is between 0 and 31,
-inclusive. That integer is the bit that gets set in the word in the
-block.
+由於區塊中有八個字組，而 salt 中有八個整數，兩者之間有一一對應的關係。要在區塊的第 n 個字組中設定一個位元時，`mask` 會先把引數乘以 `salt` 中的第 n 個整數，只保留 64 位元乘積的最低 32 位元，然後將這個 32 位元無號整數除以 2 的 27 次方（上文以 C 語言的右移運算子「`>>`」表示）。結果是介於 0 到 31（含）之間的整數。這個整數就是要在區塊的該字組中設定的位元。
 
-From the `mask` operation, `block_insert` is defined as setting every
-bit in the block that was also set in the result from mask. Similarly,
-`block_check` returns `true` when every bit that is set in the result
-of `mask` is also set in the block.
+根據 `mask` 操作，`block_insert` 的定義是把區塊中所有同時被 mask 結果設定的位元都設定起來。同樣地，當 `mask` 結果中所有已設定的位元在區塊中也都已設定時，`block_check` 回傳 `true`。
 
 ```
 void block_insert(block b, unsigned int32 x) {
@@ -117,36 +76,15 @@ boolean block_check(block b, unsigned int32 x) {
 }
 ```
 
-The reader will note that a block, as defined here, is actually a
-special kind of Bloom filter. Specifically it is a "split" Bloom
-filter, as described in section 2.1 of [Network Applications of Bloom
-Filters: A
-Survey](https://www.eecs.harvard.edu/~michaelm/postscripts/im2005b.pdf). The
-use of multiplication by an odd constant and then shifting right is a
-method of hashing integers as described in section 2.2 of
-Dietzfelbinger et al.'s [A reliable randomized algorithm for the
-closest-pair
-problem](http://hjemmesider.diku.dk/~jyrki/Paper/CP-11.4.1997.pdf).
+讀者會注意到，這裡定義的區塊實際上是一種特殊的 Bloom filter。具體而言，它是「分割」（split）Bloom filter，描述於 [《網路應用中的 Bloom 過濾器綜述》（Network Applications of Bloom Filters: A Survey）](https://www.eecs.harvard.edu/~michaelm/postscripts/im2005b.pdf) 第 2.1 節。使用奇數常數相乘再右移，是一種對整數進行雜湊的方法，描述於 Dietzfelbinger 等人的 [〈一種可靠的隨機化最近點對演算法〉（A reliable randomized algorithm for the closest-pair problem）](http://hjemmesider.diku.dk/~jyrki/Paper/CP-11.4.1997.pdf) 第 2.2 節。
 
-This closes the definition of a block and the operations on it.
+至此，區塊的定義及其上的操作即告完成。
 
-Now that a block is defined, we can describe Parquet's split block
-Bloom filters. A split block Bloom filter (henceforth "SBBF") is
-composed of `z` blocks, where `z` is greater than or equal to one and
-less than 2 to the 31st power. When an SBBF is initialized, each block
-in it is initialized, which means each bit in each word in each block
-in the SBBF is unset.
+定義了區塊之後，我們就可以說明 Parquet 的 split block Bloom filter。一個 split block Bloom filter（以下簡稱「SBBF」）由 `z` 個區塊組成，其中 `z` 大於或等於 1，且小於 2 的 31 次方。SBBF 初始化時，其中每個區塊都會被初始化，也就是 SBBF 中每個區塊的每個字組的每個位元都處於未設定狀態。
 
-In addition to initialization, an SBBF supports an operation called
-`filter_insert` and one called `filter_check`. Each takes as an
-argument a 64-bit unsigned integer; `filter_check` returns a boolean
-and `filter_insert` does not return a value, but does modify the SBBF.
+除了初始化之外，SBBF 還支援 `filter_insert` 與 `filter_check` 兩個操作。兩者都以 64 位元無號整數為引數；`filter_check` 回傳布林值，而 `filter_insert` 不回傳值，但會修改 SBBF。
 
-The `filter_insert` operation first uses the most significant 32 bits
-of its argument to select a block to operate on. Call the argument
-"`h`", and recall the use of "`z`" to mean the number of blocks. Then
-a block number `i` between `0` and `z-1` (inclusive) to operate on is
-chosen as follows:
+`filter_insert` 操作首先使用引數的最高 32 位元來選取要操作的區塊。將引數稱為「`h`」，並回想「`z`」表示區塊的數量。接著，依下列方式選出要操作的區塊編號 `i`，其範圍為 `0` 到 `z-1`（含）：
 
 ```c
 unsigned int64 h_top_bits = h >> 32;
@@ -154,39 +92,16 @@ unsigned int64 z_as_64_bit = z;
 unsigned int32 i = (h_top_bits * z_as_64_bit) >> 32;
 ```
 
-The first line extracts the most significant 32 bits from `h` and
-assigns them to a 64-bit unsigned integer. The second line is
-simpler: it just sets an unsigned 64-bit value to the same value as
-the 32-bit unsigned value `z`. The purpose of having both `h_top_bits`
-and `z_as_64_bit` be 64-bit values is so that their product is a
-64-bit value. That product is taken in the third line, and then the
-most significant 32 bits are extracted into the value `i`, which is
-the index of the block that will be operated on.
+第一行從 `h` 擷取最高 32 位元，並將其指定給一個 64 位元無號整數。第二行較為簡單：它只是把一個 64 位元無號值設為與 32 位元無號值 `z` 相同。讓 `h_top_bits` 與 `z_as_64_bit` 都是 64 位元值的目的，是使兩者的乘積也是 64 位元值。乘積在第三行計算，然後把最高 32 位元擷取到值 `i` 中，i 即為將被操作之區塊的索引。
 
+選出 `i` 之後，`filter_insert` 會以 `h` 的最低 32 位元作為引數，對區塊 `i` 呼叫 `block_insert`。
 
-After this process to select `i`, `filter_insert` uses the least
-significant 32 bits of `h` as the argument to `block_insert` called on
-block `i`.
-
-The technique for converting the most significant 32 bits to an
-integer between `0` and `z-1` (inclusive) avoids using the modulo
-operation, which is often very slow.  This trick can be found in
-[Kenneth A. Ross's 2006 IBM research report, "Efficient Hash Probes on
-Modern Processors"](
+將最高 32 位元轉換為介於 `0` 到 `z-1`（含）之間整數的技巧，避免了通常很慢的模運算（modulo operation）。這個技巧可見於 [Kenneth A. Ross 於 2006 年發表的 IBM 研究報告〈Efficient Hash Probes on Modern Processors〉](
 https://domino.research.ibm.com/library/cyberdig.nsf/papers/DF54E3545C82E8A585257222006FD9A2/$File/rc24100.pdf)
 
-The `filter_check` operation uses the same method as `filter_insert`
-to select a block to operate on, then uses the least significant 32
-bits of its argument as an argument to `block_check` called on that
-block, returning the result.
+`filter_check` 操作使用與 `filter_insert` 相同的方法選出要操作的區塊，然後以引數的最低 32 位元作為引數，對該區塊呼叫 `block_check`，並回傳結果。
 
-In the pseudocode below, the modulus operator is represented with the C
-language's "`%`" operator. The "`>>`" operator is used to denote the
-conversion of an unsigned 64-bit integer to an unsigned 32-bit integer
-containing only the most significant 32 bits, and C's cast operator
-"`(unsigned int32)`" is used to denote the conversion of an unsigned
-64-bit integer to an unsigned 32-bit integer containing only the least
-significant 32 bits.
+在下方的偽程式碼中，取模運算子以 C 語言的「`%`」運算子表示。「`>>`」運算子用來表示將無號 64 位元整數轉換為只包含最高 32 位元的無號 32 位元整數；而 C 的轉型運算子「`(unsigned int32)`」用來表示將無號 64 位元整數轉換為只包含最低 32 位元的無號 32 位元整數。
 
 ```
 void filter_insert(SBBF filter, unsigned int64 x) {
@@ -204,43 +119,19 @@ boolean filter_check(SBBF filter, unsigned int64 x) {
 }
 ```
 
-The use of blocks is from Putze et al.'s [Cache-, Hash- and
-Space-Efficient Bloom
-filters](http://algo2.iti.kit.edu/documents/cacheefficientbloomfilters-jea.pdf)
+區塊的使用方式來自 Putze 等人的 [《快取、雜湊與空間高效的 Bloom 過濾器》（Cache-, Hash- and Space-Efficient Bloom filters）](http://algo2.iti.kit.edu/documents/cacheefficientbloomfilters-jea.pdf)。
 
-To use an SBBF for values of arbitrary Parquet types, we apply a hash
-function to that value - at the time of writing,
-[xxHash](https://cyan4973.github.io/xxHash/), using the function XXH64
-with a seed of 0 and [following the specification version
-0.1.1](https://github.com/Cyan4973/xxHash/blob/v0.7.0/doc/xxhash_spec.md).
+若要對任意 Parquet 型別的值使用 SBBF，我們會對該值套用雜湊函數（hash function）。撰寫本文時使用的是 [xxHash](https://cyan4973.github.io/xxHash/)，採用種子（seed）為 0 的 XXH64 函式，[依循 0.1.1 版的規格](https://github.com/Cyan4973/xxHash/blob/v0.7.0/doc/xxhash_spec.md)。
 
-#### Sizing an SBBF {#sizing-an-sbbf}
+#### SBBF 的大小規劃 {#sizing-an-sbbf}
 
-The `check` operation in SBBFs can return `true` for an argument that
-was never inserted into the SBBF. These are called "false
-positives". The "false positive probability" is the probability that
-any given hash value that was never `insert`ed into the SBBF will
-cause `check` to return `true` (a false positive). There is not a
-simple closed-form calculation of this probability, but here is an
-example:
+SBBF 中的 `check` 操作，對於從未被插入 SBBF 的引數，可能會回傳 `true`。這些情況稱為「誤判為正」（false positive）。「誤判為正機率」（false positive probability）是指：任一從未被 `insert` 到 SBBF 中的雜湊值，使 `check` 回傳 `true`（即誤判為正）的機率。此機率並沒有簡單的封閉形式計算方式，以下是一個例子：
 
-A filter that uses 1024 blocks and has had 26,214 hash values
-`insert`ed will have a false positive probability of around 1.26%. Each
-of those 1024 blocks occupies 256 bits of space, so the total space
-usage is 262,144. That means that the ratio of bits of space to hash
-values is 10-to-1. Adding more hash values increases the denominator
-and lowers the ratio, which increases the false positive
-probability. For instance, inserting twice as many hash values
-(52,428) decreases the ratio of bits of space per hash value inserted
-to 5-to-1 and increases the false positive probability to
-18%. Inserting half as many hash values (13,107) increases the ratio
-of bits of space per hash value inserted to 20-to-1 and decreases the
-false positive probability to 0.04%.
+使用 1024 個區塊、並已 `insert` 了 26,214 個雜湊值的過濾器，其誤判為正機率約為 1.26%。這 1024 個區塊各佔 256 位元的空間，因此總空間用量為 262,144 位元。也就是說，位元空間與雜湊值的比例為 10 比 1。加入更多雜湊值會增加分母、降低比例，進而提高誤判為正的機率。例如，插入兩倍數量的雜湊值（52,428 個），每個已插入雜湊值所對應的位元空間比例會降為 5 比 1，誤判為正機率提高到 18%。插入一半數量的雜湊值（13,107 個），每個已插入雜湊值所對應的位元空間比例會升為 20 比 1，誤判為正機率則降到 0.04%。
 
-Here are some sample values of the ratios needed to achieve certain
-false positive rates:
+以下是達成特定誤判為正率所需比例的一些範例值：
 
-| Bits of space per `insert` | False positive probability |
+| 每次 `insert` 的位元空間 | 誤判為正機率 |
 | -------------------------- | -------------------------- |
 |                        6.0 | 10 %                       |
 |                       10.5 |  1 %                       |
@@ -248,13 +139,11 @@ false positive rates:
 |                       26.4 |  0.01 %                    |
 |                       41   |  0.001 %                   |
 
-#### File Format {#file-format}
+#### 檔案格式 {#file-format}
 
-Each multi-block Bloom filter is required to work for only one column chunk. The data of a multi-block
-Bloom filter consists of the Bloom filter header followed by the Bloom filter bitset. The Bloom filter
-header encodes the size of the Bloom filter bitset in bytes that is used to read the bitset.
+每個多區塊 Bloom filter 只需對應一個欄區塊（column chunk）。多區塊 Bloom filter 的資料由 Bloom filter 標頭（header）接著 Bloom filter 位元集（bitset）組成。Bloom filter 標頭會以位元組為單位編碼位元集的大小，讀取端據此讀取位元集。
 
-Here are the Bloom filter definitions in thrift:
+以下是 Thrift 中的 Bloom filter 定義：
 
 
 ```
@@ -319,26 +208,15 @@ struct ColumnMetaData {
 
 ```
 
-The Bloom filters are grouped by row group and with data for each column in the same order as the file schema.
-The Bloom filter data can be stored before the page indexes after all row groups. The file layout looks like:
- ![File Layout - Bloom filter footer](../images/FileLayoutBloomFilter2.png)
+Bloom filter 依列群組（row group）分組，每欄的資料順序與檔案的結構描述（schema）相同。Bloom filter 資料可以儲存在所有列群組之後、page index 之前。檔案配置如下：
+ ![檔案配置 - Bloom filter footer](../images/FileLayoutBloomFilter2.png)
 
-Or it can be stored between row groups, the file layout looks like:
- ![File Layout - Bloom filter footer](../images/FileLayoutBloomFilter1.png)
+或者，Bloom filter 也可以儲存在列群組之間，檔案配置如下：
+ ![檔案配置 - Bloom filter footer](../images/FileLayoutBloomFilter1.png)
 
-#### Encryption {#encryption}
-In the case of columns with sensitive data, the Bloom filter exposes a subset of sensitive
-information such as the presence of value. Therefore the Bloom filter of columns with sensitive
-data should be encrypted with the column key, and the Bloom filter of other (not sensitive) columns
-do not need to be encrypted.
+#### 加密 {#encryption}
+對於包含敏感資料的欄，Bloom filter 會洩露部分敏感資訊，例如某個值是否存在。因此，敏感資料欄的 Bloom filter 應以該欄的金鑰加密；其他（非敏感）欄的 Bloom filter 則不需要加密。
 
-Bloom filters have two serializable modules - the Bloom filter header (the BloomFilterHeader thrift
-structure and its internal fields), and the Bitset. The header
-structure is serialized by Thrift, and written to file output stream; it is followed by the
-serialized Bitset.
+Bloom filter 有兩個可序列化的模組：Bloom filter 標頭（即 BloomFilterHeader Thrift 結構及其內部欄位），以及位元集（Bitset）。標頭結構由 Thrift 序列化後寫入檔案輸出串流；其後接著序列化後的位元集。
 
-For Bloom filters in sensitive columns, each of the two modules will be encrypted after
-serialization, and then written to the file. The encryption will be performed using the AES GCM
-cipher, with the same column key, but with different AAD module types - "BloomFilter Header" (8)
-and "BloomFilter Bitset" (9). The length of the encrypted buffer is written before the buffer, as
-described in the Parquet encryption specification.
+對於敏感欄中的 Bloom filter，兩個模組在序列化之後都會先加密，再寫入檔案。加密使用 AES GCM 加密法，搭配同一個欄金鑰，但 AAD 的模組類型不同：「BloomFilter Header」（8）與「BloomFilter Bitset」（9）。如 Parquet 加密規格所述，加密緩衝區的長度會寫在緩衝區之前。

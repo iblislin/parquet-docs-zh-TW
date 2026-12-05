@@ -1,10 +1,7 @@
 ---
-title: "Checksumming"
-linkTitle: "Checksumming"
+title: "核對和（Checksumming）"
+linkTitle: "核對和"
 weight: 7
 ---
 
-Pages of all kinds can be individually checksummed. This allows disabling of checksums
-at the HDFS file level, to better support single row lookups. Checksums are calculated
-using the standard CRC32 algorithm - as used in e.g. GZip - on the serialized binary
-representation of a page (not including the page header itself).
+所有種類的頁（page）都可以各自計算核對和（checksum）。這使得可以在 HDFS 檔案層級停用核對和，以更好地支援單一列的查詢。核對和是使用標準的 CRC32 演算法計算的，例如 GZip 所使用的演算法，計算對象是頁經序列化後的二進位表示（不包含頁標頭本身）。

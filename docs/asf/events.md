@@ -1,7 +1,7 @@
 ---
-title: "Events"
-linkTitle: "Events"
+title: "活動"
+linkTitle: "活動"
 weight: 5
 ---
 
-[Events](https://apachecon.com/?ref=parquet.apache.org)
+[活動](https://apachecon.com/?ref=parquet.apache.org)

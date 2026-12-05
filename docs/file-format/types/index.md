@@ -1,14 +1,10 @@
 ---
-title: "Types"
-linkTitle: "Types"
+title: "型別"
+linkTitle: "型別"
 weight: 5
 ---
 
-The types supported by the file format are intended to be as minimal as possible,
-with a focus on how the types effect on disk storage.  For example, 16-bit ints
-are not explicitly supported in the storage format since they are covered by
-32-bit ints with an efficient encoding.  This reduces the complexity of implementing
-readers and writers for the format.  The types are:
+此檔案格式支援的型別，目標是盡可能精簡，並著重於這些型別如何影響磁碟上的儲存方式。例如，16 位元整數不會在儲存格式中被明確支援，因為它們已可由 32 位元整數搭配高效率的編碼來涵蓋。這降低了為此格式實作讀取器與寫入器的複雜度。型別如下：
 
 ```
   - BOOLEAN: 1 bit boolean

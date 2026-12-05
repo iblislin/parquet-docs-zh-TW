@@ -1,12 +1,12 @@
 ---
-title: "File Format"
-linkTitle: "File Format"
+title: "檔案格式"
+linkTitle: "檔案格式"
 weight: 5
 description: >
-  Documentation about the Parquet File Format.
+  關於 Parquet 檔案格式的文件。
 ---
 
-This file and the thrift definition should be read together to understand the format.
+閱讀本檔時，請與 Thrift 定義一併閱讀，才能理解此格式。
 
 ```
     4-byte magic number "PAR1"
@@ -27,18 +27,12 @@ This file and the thrift definition should be read together to understand the fo
     4-byte length in bytes of file metadata (little endian)
     4-byte magic number "PAR1"
 ```
-In the above example, there are N columns in this table, split into M row
-groups.  The file metadata contains the locations of all the column chunk
-start locations.  More details on what is contained in the metadata can be found
-in the Thrift definition.
+在上面的範例中，此表格有 N 個欄位，被切分為 M 個列群組（row group）。檔案中繼資料包含所有欄區塊（column chunk）起始位置的資訊。關於中繼資料所包含內容的更多細節，請參閱 Thrift 定義。
 
-File metadata is written after the data to allow for single pass writing.
+檔案中繼資料寫在資料之後，以便能以單次掃描完成寫入。
 
-Readers are expected to first read the file metadata to find all the column
-chunks they are interested in.  The columns chunks should then be read sequentially.
+讀取程式應先讀取檔案中繼資料，找出所有感興趣的欄區塊，然後依序讀取這些欄區塊。
 
-The format is explicitly designed to separate the metadata from the data.  This
-allows splitting columns into multiple files, as well as having a single metadata
-file reference multiple parquet files.
+此格式刻意將中繼資料與資料分開。如此一來，欄位可以拆分到多個檔案中，單一中繼資料檔案也能參照多個 parquet 檔案。
 
-![File Layout](../images/FileLayout.gif)
+![檔案版面配置](../images/FileLayout.gif)

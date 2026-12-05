@@ -1,83 +1,71 @@
 ---
-title: "Encodings"
-linkTitle: "Encodings"
+title: "編碼"
+linkTitle: "編碼"
 weight: 1
 ---
 
-This file contains the specification of all supported encodings.
+本檔案包含所有支援的編碼（encoding）規格。
 
-Unless otherwise stated in page or encoding documentation, any encoding can be
-used with any page type.
+除非頁（page）或編碼的說明文件另有註明，任何編碼都可以搭配任何頁型別（page type）使用。
 
-### Supported Encodings {#supported-encodings}
+### 支援的編碼 {#supported-encodings}
 
-For details on current implementation status, see the [Implementation Status](https://parquet.apache.org/docs/file-format/implementationstatus/#encodings) page.
+目前實作狀態的細節，請參閱[實作狀態](https://parquet.apache.org/docs/file-format/implementationstatus/#encodings)頁面。
 
-| Encoding type                                    | Encoding enum                                             | Supported Types                                   |
+| 編碼類型                                         | 編碼列舉值                                                | 支援的型別                                        |
 | ------------------------------------------------ | --------------------------------------------------------- | ------------------------------------------------- |
-| [Plain](#PLAIN)                                  | PLAIN = 0                                                 | All Physical Types                                |
-| [Dictionary Encoding](#DICTIONARY)               | PLAIN_DICTIONARY = 2 (Deprecated) <br> RLE_DICTIONARY = 8 | All Physical Types                                |
-| [Run Length Encoding / Bit-Packing Hybrid](#RLE) | RLE = 3                                                   | BOOLEAN, Dictionary Indices                       |
-| [Delta Encoding](#DELTAENC)                      | DELTA_BINARY_PACKED = 5                                   | INT32, INT64                                      |
-| [Delta-length byte array](#DELTALENGTH)          | DELTA_LENGTH_BYTE_ARRAY = 6                               | BYTE_ARRAY                                        |
-| [Delta Strings](#DELTASTRING)                    | DELTA_BYTE_ARRAY = 7                                      | BYTE_ARRAY, FIXED_LEN_BYTE_ARRAY                  |
-| [Byte Stream Split](#BYTESTREAMSPLIT)            | BYTE_STREAM_SPLIT = 9                                     | INT32, INT64, FLOAT, DOUBLE, FIXED_LEN_BYTE_ARRAY |
-| [ALP](#ALP)                                      | ALP = 10                                                  | FLOAT, DOUBLE                                     |
+| [Plain](#PLAIN)                                  | PLAIN = 0                                                 | 所有實體型別                                      |
+| [字典編碼（Dictionary Encoding）](#DICTIONARY)   | PLAIN_DICTIONARY = 2 (已棄用) <br> RLE_DICTIONARY = 8     | 所有實體型別                                      |
+| [運行長度編碼／位元包裝混合（Run Length Encoding / Bit-Packing Hybrid）](#RLE) | RLE = 3                                                   | BOOLEAN、字典索引                                 |
+| [Delta Encoding](#DELTAENC)                      | DELTA_BINARY_PACKED = 5                                   | INT32、INT64                                      |
+| [Delta-length 位元組陣列](#DELTALENGTH)          | DELTA_LENGTH_BYTE_ARRAY = 6                               | BYTE_ARRAY                                        |
+| [Delta 字串](#DELTASTRING)                       | DELTA_BYTE_ARRAY = 7                                      | BYTE_ARRAY、FIXED_LEN_BYTE_ARRAY                  |
+| [Byte Stream Split](#BYTESTREAMSPLIT)            | BYTE_STREAM_SPLIT = 9                                     | INT32、INT64、FLOAT、DOUBLE、FIXED_LEN_BYTE_ARRAY |
+| [ALP](#ALP)                                      | ALP = 10                                                  | FLOAT、DOUBLE                                     |
 
-### Deprecated Encodings {#deprecated-encodings}
+### 已棄用的編碼 {#deprecated-encodings}
 
-| Encoding type                         | Encoding enum  |
+| 編碼類型                              | 編碼列舉值     |
 | ------------------------------------- | -------------- |
-| [Bit-packed (Deprecated)](#BITPACKED) | BIT_PACKED = 4 |
+| [位元包裝（已棄用）](#BITPACKED)      | BIT_PACKED = 4 |
 
 <a name="PLAIN"></a>
-### Plain: (PLAIN = 0) {#plain-plain--0}
+### Plain：(PLAIN = 0) {#plain-plain--0}
 
-Supported Types: all
+支援的型別：全部
 
-This is the plain encoding that must be supported for types.  It is
-intended to be the simplest encoding.  Values are encoded back to back.
+這是必須為所有型別都支援的 plain 編碼。它的設計目標是最簡單的編碼：數值會首尾相連、緊密排列地編碼。
 
-The plain encoding is used whenever a more efficient encoding cannot be used. It
-stores the data in the following format:
- - BOOLEAN: bit-packed, LSB first (using the same packing scheme as the
-   [RLE/bit-packing hybrid](#RLE) encoding)
- - INT32: 4 bytes little endian
- - INT64: 8 bytes little endian
- - INT96: 12 bytes little endian (deprecated)
- - FLOAT: 4 bytes IEEE little endian
- - DOUBLE: 8 bytes IEEE little endian
- - BYTE_ARRAY: length in 4 bytes little endian followed by the bytes contained in the array
- - FIXED_LEN_BYTE_ARRAY: the bytes contained in the array
+只要無法使用更有效率的編碼，就會使用 plain 編碼。它以下列格式儲存資料：
+ - BOOLEAN：位元包裝，最低有效位元（LSB）在前（使用與 [RLE／位元包裝混合編碼](#RLE) 相同的打包方式）
+ - INT32：4 個位元組，小端序（little-endian）
+ - INT64：8 個位元組，小端序
+ - INT96：12 個位元組，小端序（已棄用）
+ - FLOAT：4 個位元組，IEEE 小端序
+ - DOUBLE：8 個位元組，IEEE 小端序
+ - BYTE_ARRAY：長度以 4 個位元組的小端序表示，接著是陣列中包含的位元組
+ - FIXED_LEN_BYTE_ARRAY：陣列中包含的位元組
 
-For native types, this outputs the data as little endian. Floating
-    point types are encoded in IEEE.
+對於原生型別，輸出的資料採小端序。浮點數型別則以 IEEE 格式編碼。
 
-For the byte array type, it encodes the length as a 4-byte little
-endian integer, followed by the bytes.
+對於位元組陣列型別，會先以 4 位元組小端序整數編碼長度，接著是位元組內容。
 
 <a name="DICTIONARY"></a>
-### Dictionary Encoding (PLAIN_DICTIONARY = 2 and RLE_DICTIONARY = 8) {#dictionary-encoding-plain_dictionary--2-and-rle_dictionary--8}
-The dictionary encoding builds a dictionary of values encountered in a given column. The
-dictionary will be stored in a dictionary page per column chunk. The values are stored as integers
-using the [RLE/Bit-Packing Hybrid](#RLE) encoding. If the dictionary grows too big, whether in size
-or number of distinct values, the encoding will fall back to the plain encoding. The dictionary page is
-written first, before the data pages of the column chunk.
+### 字典編碼 (PLAIN_DICTIONARY = 2 and RLE_DICTIONARY = 8) {#dictionary-encoding-plain_dictionary--2-and-rle_dictionary--8}
+字典編碼會為指定欄位中遇到的值建立字典。字典會以每個欄區塊（column chunk）一個的方式，存放在字典頁（dictionary page）中。這些值會以整數的形式，使用 [RLE／位元包裝混合編碼](#RLE) 儲存。若字典變得太大，不論是大小或相異值的數量，編碼都會退回 plain 編碼。字典頁會先寫入，早於欄區塊的所有資料頁（data page）。
 
-Dictionary page format: the entries in the dictionary using the [plain](#PLAIN) encoding.
+字典頁格式：字典中的項目，以 [plain](#PLAIN) 編碼儲存。
 
-Data page format: the bit width used to encode the entry ids stored as 1 byte (max bit width = 32),
-followed by the values encoded using the RLE/Bit-Packing described above (with the given bit width).
+資料頁格式：先以 1 個位元組儲存用來編碼項目 ID 的位元寬度（最大位元寬度 = 32），接著是依上述 RLE／位元包裝方式（使用該位元寬度）編碼的值。
 
-Using the `PLAIN_DICTIONARY` enum value is deprecated, use `RLE_DICTIONARY`
-in a data page and `PLAIN` in a dictionary page for new Parquet files.
+使用 `PLAIN_DICTIONARY` 列舉值已棄用；對於新的 Parquet 檔案，請在資料頁中使用 `RLE_DICTIONARY`，在字典頁中使用 `PLAIN`。
 
 <a name="RLE"></a>
-### Run Length Encoding / Bit-Packing Hybrid (RLE = 3) {#run-length-encoding--bit-packing-hybrid-rle--3}
+### 運行長度編碼／位元包裝混合 (RLE = 3) {#run-length-encoding--bit-packing-hybrid-rle--3}
 
-This encoding uses a combination of bit-packing and run length encoding to more efficiently store repeated values.
+此編碼結合位元包裝與運行長度編碼，以更有效率地儲存重複的值。
 
-The grammar for this encoding looks like this, given a fixed bit-width known in advance:
+在位元寬度預先已知且固定的前提下，此編碼的語法如下：
 ```
 rle-bit-packed-hybrid: <length> <encoded-data>
 // length is not always prepended, please check the table below for more detail
@@ -96,47 +84,35 @@ rle-run-len := *see 3 below*
 repeated-value := value that is repeated, using a fixed-width of round-up-to-next-byte(bit-width)
 ```
 
-1. The bit-packing here is done in a different order than the one in the [deprecated bit-packing](#BITPACKED) encoding.
-   The values are packed from the least significant bit of each byte to the most significant bit,
-   though the order of the bits in each value remains in the usual order of most significant to least
-   significant. For example, to pack the same values as the example in the deprecated encoding above:
+1. 這裡的位元包裝與 [已棄用的位元包裝](#BITPACKED) 編碼所用的順序不同。數值會從每個位元組的最低有效位元排到最高有效位元，但每個數值內部的位元順序，仍維持一般由最高有效位元到最低有效位元的順序。例如，要打包與上方已棄用編碼範例相同的數值：
 
-   The numbers 1 through 7 using bit width 3:
+   使用位元寬度 3 的數字 1 到 7：
    ```
    dec value: 0   1   2   3   4   5   6   7
    bit value: 000 001 010 011 100 101 110 111
    bit label: ABC DEF GHI JKL MNO PQR STU VWX
    ```
 
-   would be encoded like this where spaces mark byte boundaries (3 bytes):
+   編碼結果如下，空白標示位元組的邊界（共 3 個位元組）：
    ```
    bit value: 10001000 11000110 11111010
    bit label: HIDEFABC RMNOJKLG VWXSTUPQ
    ```
 
-   The reason for this packing order is to have fewer word-boundaries on little-endian hardware
-   when deserializing more than one byte at a time. This is because 4 bytes can be read into a
-   32-bit register (or 8 bytes into a 64-bit register) and values can be unpacked just by
-   shifting and ORing with a mask. (to make this optimization work on a big-endian machine,
-   you would have to use the ordering used in the [deprecated bit-packing](#BITPACKED) encoding)
+   採用這種打包順序的原因，是為了在小端序硬體上一次反序列化多個位元組時，減少跨字組（word）邊界的情況。因為 4 個位元組可以讀入一個 32 位元暫存器（或 8 個位元組讀入 64 位元暫存器），然後只需透過位移與遮罩（mask）的 OR 運算，就能解包出各個數值。（若要讓這項最佳化在大端序機器上運作，則必須使用 [已棄用的位元包裝](#BITPACKED) 編碼所用的順序。）
 
-2. varint-encode() is ULEB-128 encoding, see https://en.wikipedia.org/wiki/LEB128
+2. varint-encode() 即 ULEB-128 編碼，請參閱 https://en.wikipedia.org/wiki/LEB128
 
-3. bit-packed-run-len and rle-run-len must be in the range \[1, 2<sup>31</sup> - 1\].
-   This means that a Parquet implementation can always store the run length in a signed
-   32-bit integer. This length restriction was not part of the Parquet 2.5.0 and earlier
-   specifications, but longer runs were not readable by the most common Parquet
-   implementations so, in practice, were not safe for Parquet writers to emit.
+3. bit-packed-run-len 與 rle-run-len 必須落在範圍 \[1, 2<sup>31</sup> - 1\] 內。這表示 Parquet 實作一律能以帶正負號的 32 位元整數儲存運行長度。此長度限制並不屬於 Parquet 2.5.0 及更早的規格，但較長的運行無法被最常見的 Parquet 實作讀取，因此在實務上，Parquet 寫入器並不能安全地輸出它們。
 
 
-Note that the RLE encoding method is only supported for the following types of
-data:
+請注意，RLE 編碼方法只支援下列幾種資料：
 
-* Repetition and definition levels
-* Dictionary indices
-* Boolean values in data pages, as an alternative to PLAIN encoding
+* repetition level（重複層級）與 definition level（定義層級）
+* 字典索引
+* 資料頁中的布林值，作為 PLAIN 編碼的替代方案
 
-Whether or not to prepend the four-byte `length` to the `encoded-data` is summarized in the table below:
+是否要在 `encoded-data` 前面加上四位元組的 `length`，整理於下表：
 ```
 +--------------+------------------------+-----------------+
 | Page kind    | RLE-encoded data kind  | Prepend length? |
@@ -154,253 +130,189 @@ Whether or not to prepend the four-byte `length` to the `encoded-data` is summar
 ```
 
 <a name="BITPACKED"></a>
-### Bit-packed (Deprecated) (BIT_PACKED = 4) {#bit-packed-deprecated-bit_packed--4}
+### 位元包裝（已棄用）(BIT_PACKED = 4) {#bit-packed-deprecated-bit_packed--4}
 
-This is a bit-packed only encoding, which is deprecated; it has been replaced by the [RLE/bit-packing](#RLE) hybrid encoding.
-Each value is encoded back to back using a fixed width.
-There is no padding between values (except for the last byte, which is padded with 0s).
-For example, if the max repetition level was 3 (2 bits) and the max definition level was 3
-(2 bits), to encode 30 values, we would have 30 * 2 = 60 bits = 8 bytes.
+這是僅使用位元包裝的編碼，已棄用；它已被 [RLE／位元包裝](#RLE) 混合編碼取代。每個值都以固定寬度首尾相連地編碼。值與值之間沒有填充位元（最後一個位元組除外，它會以 0 補齊）。例如，若最大 repetition level 為 3（需要 2 個位元），最大 definition level 也是 3（需要 2 個位元），那麼要編碼 30 個值，就需要 30 * 2 = 60 位元 = 8 個位元組。
 
-This implementation is deprecated because the [RLE/bit-packing](#RLE) hybrid is a superset of this implementation.
-For compatibility reasons, this implementation packs values from the most significant bit to the least significant bit,
-which is not the same as the [RLE/bit-packing](#RLE) hybrid.
+此實作已被棄用，因為 [RLE／位元包裝](#RLE) 混合編碼是本實作的超集合。基於相容性考量，此實作會由最高有效位元排到最低有效位元，這與 [RLE／位元包裝](#RLE) 混合編碼並不相同。
 
-For example, the numbers 1 through 7 using bit width 3:
+例如，使用位元寬度 3 的數字 1 到 7：
 ```
 dec value: 0   1   2   3   4   5   6   7
 bit value: 000 001 010 011 100 101 110 111
 bit label: ABC DEF GHI JKL MNO PQR STU VWX
 ```
-would be encoded like this where spaces mark byte boundaries (3 bytes):
+編碼結果如下，空白標示位元組的邊界（共 3 個位元組）：
 ```
 bit value: 00000101 00111001 01110111
 bit label: ABCDEFGH IJKLMNOP QRSTUVWX
 ```
 
-Note that the BIT_PACKED encoding method is only supported for encoding
-repetition and definition levels.
+請注意，BIT_PACKED 編碼方法僅支援用於編碼 repetition level 與 definition level。
 
 <a name="DELTAENC"></a>
 ### Delta Encoding (DELTA_BINARY_PACKED = 5) {#delta-encoding-delta_binary_packed--5}
-Supported Types: INT32, INT64
+支援的型別：INT32、INT64
 
-This encoding is adapted from the Binary packing described in
-["Decoding billions of integers per second through vectorization"](https://arxiv.org/pdf/1209.2137v5.pdf)
-by D. Lemire and L. Boytsov.
+此編碼改編自 D. Lemire 與 L. Boytsov 所描述的 Binary packing 方法，該方法出自論文 ["Decoding billions of integers per second through vectorization"](https://arxiv.org/pdf/1209.2137v5.pdf)。
 
-In delta encoding we make use of variable length integers for storing various
-numbers (not the deltas themselves). For unsigned values, we use ULEB128,
-which is the unsigned version of LEB128 (https://en.wikipedia.org/wiki/LEB128#Unsigned_LEB128).
-For signed values, we use zigzag encoding (https://developers.google.com/protocol-buffers/docs/encoding#signed-integers)
-to map negative values to positive ones and apply ULEB128 on the result.
+在 delta 編碼中，我們使用變長整數來儲存各種數字（儲存的並非差值本身）。對於無號值，使用 ULEB128，即 LEB128 的無號版本（https://en.wikipedia.org/wiki/LEB128#Unsigned_LEB128）。對於有號值，則使用 zigzag 編碼（https://developers.google.com/protocol-buffers/docs/encoding#signed-integers）把負值對映為正值，再對結果套用 ULEB128。
 
-Delta encoding consists of a header followed by blocks of delta encoded values
-binary packed. Each block is made of miniblocks, each of them binary packed with its own bit width.
+Delta 編碼由一個標頭（header），以及依序排列、經過 binary packing 的 delta 編碼值區塊所組成。每個區塊由數個小區塊（miniblock）組成，每個小區塊各自以自己的位元寬度進行 binary packing。
 
-The header is defined as follows:
+標頭的定義如下：
 ```
 <block size in values> <number of miniblocks in a block> <total value count> <first value>
 ```
- * the block size is a multiple of 128; it is stored as a ULEB128 int
- * the miniblock count per block is a divisor of the block size such that their
-   quotient, the number of values in a miniblock, is a multiple of 32; it is
-   stored as a ULEB128 int
- * the total value count is stored as a ULEB128 int
- * the first value is stored as a zigzag ULEB128 int
+ * 區塊大小是 128 的倍數；以 ULEB128 整數儲存
+ * 每個區塊的小區塊數量，必須是區塊大小的因數，使得兩者的商（即一個小區塊中的值數量）為 32 的倍數；
+   以 ULEB128 整數儲存
+ * 總值數量以 ULEB128 整數儲存
+ * 第一個值以 zigzag ULEB128 整數儲存
 
-Each block contains
+每個區塊包含：
 ```
 <min delta> <list of bitwidths of miniblocks> <miniblocks>
 ```
- * the min delta is a zigzag ULEB128 int (we compute a minimum as we need
-   positive integers for bit packing)
- * the bitwidth of each miniblock is stored as a byte
- * each miniblock is a list of bit-packed ints according to the bit width
-   stored at the beginning of the block
+ * 最小差值（min delta）是 zigzag ULEB128 整數（我們計算最小值，是因為位元包裝需要非負整數）
+ * 每個小區塊的位元寬度以一個位元組儲存
+ * 每個小區塊是依照區塊開頭所儲存的位元寬度，經位元包裝的整數清單
 
-To encode a block, we will:
+編碼一個區塊時，步驟如下：
 
-1. Compute the differences between consecutive elements. For the first
-   element in the block, use the last element in the previous block or, in
-   the case of the first block, use the first value of the whole sequence,
-   stored in the header.
+1. 計算相鄰元素之間的差值。區塊中的第一個元素，使用前一個區塊的最後一個元素；若是第一個區塊，則使用標頭中儲存的整個序列的第一個值。
 
-2. Compute the frame of reference (the minimum of the deltas in the block).
-   Subtract this min delta from all deltas in the block. This guarantees that
-   all values are non-negative.
+2. 計算 frame of reference（即區塊中差值的最小值）。將此最小差值從區塊中所有差值減去，以保證所有值都是非負數。
 
-3. Encode the frame of reference (min delta) as a zigzag ULEB128 int followed
-   by the bit widths of the miniblocks and the delta values (minus the min
-   delta) bit-packed per miniblock.
+3. 將 frame of reference（最小差值）以 zigzag ULEB128 整數編碼，接著是各小區塊的位元寬度，然後是每個小區塊中經過 binary packing 的差值（已減去最小差值）。
 
-Having multiple blocks allows us to adapt to changes in the data by changing
-the frame of reference (the min delta) which can result in smaller values
-after the subtraction which, again, means we can store them with a lower bit width.
+使用多個區塊，能讓我們透過改變 frame of reference（最小差值），來適應資料的變化。減去新的最小差值後，數值可能變小，這同樣表示我們可以用較低的位元寬度來儲存。
 
-If there are not enough values to fill the last miniblock, we pad the miniblock
-so that its length is always the number of values in a full miniblock multiplied
-by the bit width. The values of the padding bits should be zero, but readers
-must accept paddings consisting of arbitrary bits as well.
+若值的數量不足以填滿最後一個小區塊，我們會把該小區塊填充，使其長度永遠等於一個完整小區塊的值數量乘以位元寬度。填充位元的值應為零，但讀取器也必須接受由任意位元組成的填充。
 
-If, in the last block, less than ```<number of miniblocks in a block>```
-miniblocks are needed to store the values, the bytes storing the bit widths
-of the unneeded miniblocks are still present, their value should be zero,
-but readers must accept arbitrary values as well. There are no additional
-padding bytes for the miniblock bodies though, as if their bit widths were 0
-(regardless of the actual byte values). The reader knows when to stop reading
-by keeping track of the number of values read.
+若在最後一個區塊中，儲存這些值所需的小區塊少於 ```<number of miniblocks in a block>``` 個，那麼用來儲存不需要之小區塊位元寬度的位元組仍會存在，其值應為零，但讀取器也必須接受任意值。不過小區塊的內容本身不會有額外的填充位元組，等同於它們的位元寬度為 0（不論實際位元組的值為何）。讀取器會透過追蹤已讀取的值數量，得知何時停止讀取。
 
-Subtractions in steps 1) and 2) may incur signed arithmetic overflow, and so
-will the corresponding additions when decoding. Overflow should be allowed
-and handled as wrapping around in 2's complement notation so that the original
-values are correctly restituted. This may require explicit care in some programming
-languages (for example by doing all arithmetic in the unsigned domain). Writers
-must not use more bits when bit packing the miniblock data than would be required
-to PLAIN encode the physical type (e.g. INT32 data must not use more than 32 bits).
+步驟 1) 與 2) 中的減法可能造成有號算術溢位，解碼時對應的加法也會如此。應允許溢位，並以二的補數（2's complement）的環繞方式處理，使原始值能被正確還原。某些程式語言可能需要特別留意這點（例如把所有算術都在無號範圍內進行）。寫入器在對小區塊資料進行位元包裝時，所用的位元數不得超過以 PLAIN 編碼該實體型別所需的位元數（例如 INT32 資料不得使用超過 32 位元）。
 
-The following examples use 8 as the block size to keep the examples short,
-but in real cases it would be invalid.
+以下範例使用 8 作為區塊大小，以保持範例簡短，但在實際情況中這樣的設定是無效的。
 
-#### Example 1 {#example-1}
+#### 範例 1 {#example-1}
 1, 2, 3, 4, 5
 
-After step 1), we compute the deltas as:
+完成步驟 1) 後，我們計算出差值為：
 
 1, 1, 1, 1
 
-The minimum delta is 1 and after step 2, the relative deltas become:
+最小差值為 1，完成步驟 2) 後，相對差值變為：
 
 0, 0, 0, 0
 
-The final encoded data is:
+最終的編碼資料為：
 
- header:
-8 (block size), 1 (miniblock count), 5 (value count), 1 (first value)
+ 標頭：
+8（區塊大小）、1（小區塊數量）、5（值數量）、1（第一個值）
 
- block:
-1 (minimum delta), 0 (bitwidth), (no data needed for bitwidth 0)
+ 區塊：
+1（最小差值）、0（位元寬度）、（位元寬度為 0 時不需要資料）
 
-#### Example 2 {#example-2}
-7, 5, 3, 1, 2, 3, 4, 5, the deltas would be
+#### 範例 2 {#example-2}
+數列 7, 5, 3, 1, 2, 3, 4, 5，其差值為
 
 -2, -2, -2, 1, 1, 1, 1
 
-The minimum is -2, so the relative deltas are:
+最小值為 -2，因此相對差值為：
 
 0, 0, 0, 3, 3, 3, 3
 
-The encoded data is
+編碼後的資料為：
 
- header:
-8 (block size), 1 (miniblock count), 8 (value count), 7 (first value)
+ 標頭：
+8（區塊大小）、1（小區塊數量）、8（值數量）、7（第一個值）
 
- block:
--2 (minimum delta), 2 (bitwidth), 00000011111111b (0,0,0,3,3,3,3 packed on 2 bits)
+ 區塊：
+-2（最小差值）、2（位元寬度）、00000011111111b（0,0,0,3,3,3,3 以 2 位元打包）
 
-#### Characteristics {#characteristics}
-This encoding is similar to the [RLE/bit-packing](#RLE) encoding. However the [RLE/bit-packing](#RLE) encoding is specifically used when the range of ints is small over the entire page, as is true of repetition and definition levels. It uses a single bit width for the whole page.
-The delta encoding algorithm described above stores a bit width per miniblock and is less sensitive to variations in the size of encoded integers. It is also somewhat doing RLE encoding as a block containing all the same values will be bit packed to a zero bit width thus being only a header.
+#### 特性 {#characteristics}
+此編碼與 [RLE／位元包裝](#RLE) 編碼相似。不過，[RLE／位元包裝](#RLE) 編碼專門用於整個頁中整數範圍很小的情況，例如 repetition level 與 definition level。它在整個頁中只使用單一的位元寬度。
+上述的 delta 編碼演算法為每個小區塊儲存一個位元寬度，對編碼整數大小的變化較不敏感。它在某種程度上也等同於做了 RLE 編碼，因為包含完全相同值的區塊，會被位元包裝成寬度為零的位元，因此只剩下標頭。
 
 <a name="DELTALENGTH"></a>
-### Delta-length byte array: (DELTA_LENGTH_BYTE_ARRAY = 6) {#delta-length-byte-array-delta_length_byte_array--6}
+### Delta-length 位元組陣列：(DELTA_LENGTH_BYTE_ARRAY = 6) {#delta-length-byte-array-delta_length_byte_array--6}
 
-Supported Types: BYTE_ARRAY
+支援的型別：BYTE_ARRAY
 
-This encoding is always preferred over PLAIN for byte array columns.
+對於位元組陣列欄位，此編碼總是比 PLAIN 編碼更受偏好。
 
-For this encoding, we will take all the byte array lengths and encode them using delta
-encoding (DELTA_BINARY_PACKED). The byte array data follows all of the length data just
-concatenated back to back. The expected savings is from the cost of encoding the lengths
-and possibly better compression in the data (it is no longer interleaved with the lengths).
+此編碼中，我們會取出所有位元組陣列的長度，並以 delta 編碼（DELTA_BINARY_PACKED）進行編碼。位元組陣列的資料則緊接在所有長度資料之後，首尾相連地排列。預期的節省來自於長度編碼的成本降低，以及資料本身可能有更好的壓縮效果（資料不再與長度交錯排列）。
 
-The data stream looks like:
+資料串流的格式如下：
 ```
 <Delta Encoded Lengths> <Byte Array Data>
 ```
 
-For example, if the data was "Hello", "World", "Foobar", "ABCDEF"
+例如，若資料為 "Hello"、"World"、"Foobar"、"ABCDEF"
 
-then the encoded data would be comprised of the following segments:
-- DeltaEncoding(5, 5, 6, 6) (the string lengths)
+則編碼後的資料會由以下區段組成：
+- DeltaEncoding(5, 5, 6, 6)（字串長度）
 - "HelloWorldFoobarABCDEF"
 
 <a name="DELTASTRING"></a>
-### Delta Strings: (DELTA_BYTE_ARRAY = 7) {#delta-strings-delta_byte_array--7}
+### Delta 字串：(DELTA_BYTE_ARRAY = 7) {#delta-strings-delta_byte_array--7}
 
-Supported Types: BYTE_ARRAY, FIXED_LEN_BYTE_ARRAY
+支援的型別：BYTE_ARRAY、FIXED_LEN_BYTE_ARRAY
 
-This is also known as incremental encoding or front compression: for each element in a
-sequence of strings, store the prefix length of the previous entry plus the suffix.
+此編碼也稱為增量編碼（incremental encoding）或 front compression：對字串序列中的每個元素，儲存前一個項目的前綴長度，加上後綴。
 
-For a longer description, see https://en.wikipedia.org/wiki/Incremental_encoding.
+更完整的說明請參閱 https://en.wikipedia.org/wiki/Incremental_encoding。
 
-This is stored as a sequence of delta-encoded prefix lengths (DELTA_BINARY_PACKED), followed by
-the suffixes encoded as delta length byte arrays (DELTA_LENGTH_BYTE_ARRAY).
+此編碼以一串經 delta 編碼的前綴長度（DELTA_BINARY_PACKED）儲存，接著是以 delta-length 位元組陣列（DELTA_LENGTH_BYTE_ARRAY）編碼的後綴。
 
-For example, if the data was "axis", "axle", "babble", "babyhood"
+例如，若資料為 "axis"、"axle"、"babble"、"babyhood"
 
-then the encoded data would be comprised of the following segments:
-- DeltaEncoding(0, 2, 0, 3) (the prefix lengths)
-- DeltaEncoding(4, 2, 6, 5) (the suffix lengths)
+則編碼後的資料會由以下區段組成：
+- DeltaEncoding(0, 2, 0, 3)（前綴長度）
+- DeltaEncoding(4, 2, 6, 5)（後綴長度）
 - "axislebabbleyhood"
 
-Note that, even for FIXED_LEN_BYTE_ARRAY, all lengths are encoded despite the redundancy.
+請注意，即使是 FIXED_LEN_BYTE_ARRAY，所有長度仍會被編碼，儘管其中有冗餘。
 
 <a name="BYTESTREAMSPLIT"></a>
-### Byte Stream Split: (BYTE_STREAM_SPLIT = 9) {#byte-stream-split-byte_stream_split--9}
+### Byte Stream Split：(BYTE_STREAM_SPLIT = 9) {#byte-stream-split-byte_stream_split--9}
 
-Supported Types: FLOAT, DOUBLE, INT32, INT64, FIXED_LEN_BYTE_ARRAY
+支援的型別：FLOAT、DOUBLE、INT32、INT64、FIXED_LEN_BYTE_ARRAY
 
-This encoding does not reduce the size of the data but can lead to a significantly better
-compression ratio and speed when a compression algorithm is used afterwards.
+此編碼不會減少資料的大小，但在之後使用壓縮演算法時，可以帶來明顯更好的壓縮率與速度。
 
-This encoding creates K byte-streams of length N where K is the size in bytes of the data
-type and N is the number of elements in the data sequence. For example, K is 4 for FLOAT
-type and 8 for DOUBLE type.
+此編碼會建立 K 個長度為 N 的位元組串流，其中 K 是該資料型別的位元組大小，N 是資料序列中的元素數量。例如，FLOAT 型別的 K 為 4，DOUBLE 型別的 K 為 8。
 
-The bytes of each value are scattered to the corresponding streams. The 0-th byte goes to the
-0-th stream, the 1-st byte goes to the 1-st stream and so on.
-The streams are concatenated in the following order: 0-th stream, 1-st stream, etc.
-The total length of encoded streams is K * N bytes. Because it does not have any metadata
-to indicate the total length, the end of the streams is also the end of data page. No padding
-is allowed inside the data page.
+每個值的位元組會被分散到對應的串流中。第 0 個位元組進入第 0 個串流，第 1 個位元組進入第 1 個串流，依此類推。串流會依下列順序串接：第 0 個串流、第 1 個串流，依此類推。編碼後串流的總長度為 K * N 位元組。由於此編碼沒有任何用來標示總長度的中繼資料（metadata），串流的結尾同時也是資料頁的結尾。資料頁內不允許有填充。
 
-Example:
-Original data is three 32-bit floats and for simplicity we look at their raw representation.
+範例：
+原始資料是三個 32 位元浮點數，為求簡單，我們直接看它們的原始二進位表示。
 ```
        Element 0      Element 1      Element 2
 Bytes  AA BB CC DD    00 11 22 33    A3 B4 C5 D6
 ```
-After applying the transformation, the data has the following representation:
+套用轉換後，資料的表示如下：
 ```
 Bytes  AA 00 A3 BB 11 B4 CC 22 C5 DD 33 D6
 ```
 
 <a name="ALP"></a>
-### Adaptive Lossless floating-Point: (ALP = 10) {#adaptive-lossless-floating-point-alp--10}
+### Adaptive Lossless floating-Point：(ALP = 10) {#adaptive-lossless-floating-point-alp--10}
 
-**As of 2026-08-01, this encoding is in Preview.**
+**截至 2026-08-01，此編碼處於預覽（Preview）階段。**
 
-**Note**: Preview means that:
-1. The encoding is finalized (the specification is stable).
-2. The implementation is ongoing in the ecosystem (e.g., parquet-java, etc.) but may not be complete.
-3. The Parquet community recommends only using the encoding when you are sure your reader supports it.
-4. Writers are recommended to provide an opt-in flag to enable this encoding.
+**注意**：「預覽」表示：
+1. 此編碼已定案（規格已穩定）。
+2. 生態系中的實作仍在進行中（例如 parquet-java 等），但可能尚未完整。
+3. Parquet 社群建議，只有在確定讀取器支援此編碼時，才使用此編碼。
+4. 建議寫入器提供選擇加入（opt-in）的旗標，以啟用此編碼。
 
-Supported Types: FLOAT, DOUBLE
+支援的型別：FLOAT、DOUBLE
 
-This encoding is adapted from the paper
-["ALP: Adaptive Lossless floating-Point Compression"](https://dl.acm.org/doi/10.1145/3626717)
-by Afroozeh, Kuffo, and Boncz (SIGMOD 2024).
+此編碼改編自 Afroozeh、Kuffo 與 Boncz（SIGMOD 2024）的論文 [「ALP: Adaptive Lossless floating-Point Compression」](https://dl.acm.org/doi/10.1145/3626717)。
 
-ALP works by converting floating-point values to integers using decimal scaling
-(controlled by an *exponent* `e` and *factor* `f`), then applying Frame of
-Reference (FOR) encoding and bit-packing. Values that cannot be losslessly
-converted are stored separately as *exceptions*. The encoding achieves high
-compression for decimal-like floating-point data (e.g., monetary values, sensor
-readings) while remaining fully lossless. Each value is encoded independently,
-enabling random access to individual values and parallel encoding/decoding.
+ALP 的做法是：先以十進位縮放（由 *指數* `e` 與 *因子* `f` 控制）把浮點數值轉換為整數，然後套用 Frame of Reference（FOR）編碼與位元包裝。無法無損轉換的值，會另外以 *例外值（exceptions）* 的形式儲存。此編碼對類似十進位的浮點資料（例如金額、感測器讀數）可達到高壓縮率，同時仍完全無損。每個值都獨立編碼，因此可以隨機存取個別值，也能平行編碼與解碼。
 
-The detailed specification of the ALP encoding, including the page layout and
-the encoding and decoding procedures, is in [AlpEncoding.md](alpencoding.md).
+ALP 編碼的詳細規格，包括頁配置以及編碼與解碼步驟，請參閱 [AlpEncoding.md](alpencoding.md)。

@@ -1,88 +1,43 @@
 ---
-title: "Page Index"
-linkTitle: "Page Index"
+title: "Page index"
+linkTitle: "Page index"
 weight: 7
 ---
 
-In Parquet, a *page index* is optional metadata for a
-ColumnChunk, containing statistics for DataPages that can be used
-to skip those pages when scanning in ordered and unordered columns.
-The page index is stored using the OffsetIndex and ColumnIndex structures,
-defined in [`parquet.thrift`](https://github.com/apache/parquet-format/blob/ec90dd4661ff1c4d77f06b5b5232c5aedf68ffc5/src/main/thrift/parquet.thrift).
+在 Parquet 中，*page index*是 ColumnChunk 的選用中繼資料（metadata），包含 DataPages 的統計資訊，可用於在掃描有序與無序欄位時略過這些頁（page）。page index 是以 OffsetIndex 與 ColumnIndex 結構儲存，其定義位於 [`parquet.thrift`](https://github.com/apache/parquet-format/blob/ec90dd4661ff1c4d77f06b5b5232c5aedf68ffc5/src/main/thrift/parquet.thrift)。
 
-## Problem Statement {#problem-statement}
-In previous versions of the format, Statistics are stored for ColumnChunks in
-ColumnMetaData and for individual pages inside DataPageHeader structs. When
-reading pages, a reader had to process the page header to determine
-whether the page could be skipped based on the statistics. This means the reader
-had to access all pages in a column, thus likely reading most of the column
-data from disk.
+## 問題陳述 {#problem-statement}
+在先前的格式版本中，統計資訊（Statistics）儲存於 ColumnChunk 的 ColumnMetaData 中，以及 DataPageHeader 結構內各個頁的部分。讀取頁時，讀取端必須先處理頁標頭（page header），才能根據統計資訊判斷該頁能否略過。這表示讀取端必須存取欄中的所有頁，因此很可能會從磁碟讀取欄中的大部分資料。
 
-## Goals {#goals}
-1. Make both range scans and point lookups I/O efficient by allowing direct
-   access to pages based on their min and max values. In particular:
-    *  A single-row lookup in a row group based on the sort column of that row group
-  will only read one data page per retrieved column.
-    * Range scans on the sort column will only need to read the exact data 
-      pages that contain relevant data.
-    * Make other selective scans I/O efficient: if we have a very selective
-      predicate on a non-sorting column, for the other retrieved columns we
-      should only need to access data pages that contain matching rows.
-2. No additional decoding effort for scans without selective predicates, e.g.,
-   full-row group scans. If a reader determines that it does not need to read 
-   the index data, it does not incur any overhead.
-3. Index pages for sorted columns use minimal storage by storing only the
-   boundary elements between pages.
+## 目標 {#goals}
+1. 讓範圍掃描與點查詢都具備 I/O 效率，方法是允許依據各頁的最小值與最大值直接存取頁。具體而言：
+    *  依據某個列群組（row group）的排序欄位進行單列查詢時，每個被取回的欄只需讀取一個資料頁（data page）。
+    * 排序欄位上的範圍掃描，只需讀取包含相關資料的確切資料頁。
+    * 讓其他選擇性掃描也具備 I/O 效率：若對非排序欄位設定了高選擇性的謂詞（predicate），則對於其他被取回的欄，只需存取包含相符列的資料頁。
+2. 對於沒有選擇性謂詞的掃描（例如全列群組掃描），不需要額外的解碼工作。若讀取端判定不需要讀取索引資料，則不會產生任何額外負擔。
+3. 已排序欄位的索引頁只儲存頁與頁之間的邊界元素，因此使用的儲存空間最少。
 
-## Non-Goals {#non-goals}
-* Support for the equivalent of secondary indices, i.e., an index structure
-  sorted on the key values over non-sorted data.
+## 非目標 {#non-goals}
+* 不支援等同於次級索引（secondary index）的功能，也就是在未排序的資料上，依鍵值排序的索引結構。
 
 
-## Technical Approach {#technical-approach}
+## 技術方法 {#technical-approach}
 
-We add two new per-column structures to the row group metadata:
-* ColumnIndex: this allows navigation to the pages of a column based on column
-  values and is used to locate data pages that contain matching values for a
-  scan predicate
-* OffsetIndex: this allows navigation by row index and is used to retrieve
-  values for rows identified as matches via the ColumnIndex. Once rows of a
-  column are skipped, the corresponding rows in the other columns have to be
-  skipped. Hence the OffsetIndexes for each column in a RowGroup are stored
-  together.
+我們在列群組的中繼資料中加入兩種新的逐欄結構：
+* ColumnIndex：讓系統能根據欄的值，導覽到該欄的各個頁，用於找出包含掃描謂詞相符值的資料頁。
+* OffsetIndex：讓系統能依列索引進行導覽，用於取回透過 ColumnIndex 辨識出的相符列的值。一旦某欄的列被略過，其他欄中對應的列也必須跳過。因此，RowGroup 中每一欄的 OffsetIndex 會一起儲存。
 
-The new index structures are stored separately from RowGroup, near the footer.  
-This is done so that a reader does not have to pay the I/O and deserialization 
-cost for reading them if it is not doing selective scans. The index structures'
-location and length are stored in ColumnChunk.
+新的索引結構與 RowGroup 分開儲存，位於 footer（檔尾）附近。這樣做的目的是，若讀取端不進行選擇性掃描，就不必為讀取這些結構付出 I/O 與反序列化的成本。索引結構的位置與長度則儲存在 ColumnChunk 中。
 
- ![Page Index Layout](../images/PageIndexLayout.png)
+ ![page index 配置](../images/PageIndexLayout.png)
 
-Some observations:
-* We don't need to record the lower bound for the first page and the upper
-  bound for the last page, because the row group Statistics can provide that.
-  We still include those for the sake of uniformity, and the overhead should be
-  negligible.
-* We store lower and upper bounds for the values of each page. These may be the
-  actual minimum and maximum values found on a page, but can also be (more
-  compact) values that do not exist on a page. For example, instead of storing
-  `"Blart Versenwald III"`, a writer may set `min_values[i]="B"`,
-  `max_values[i]="C"`. This allows writers to truncate large values and writers
-  should use this to enforce some reasonable bound on the size of the index
-  structures.
-* Readers that support ColumnIndex should not also use page statistics. The
-  only reason to write page-level statistics when writing ColumnIndex structs
-  is to support older readers (not recommended).
+一些觀察：
+* 我們不需要記錄第一頁的下界，也不需要記錄最後一頁的上界，因為列群組的 Statistics 已能提供這些資訊。不過為了一致性仍會包含這些值，其額外負擔應可忽略。
+* 我們儲存每一頁之值的下界與上界。這些值可以是該頁中實際的最小值與最大值，但也可以是（較精簡的）、並不存在於該頁中的值。例如，寫入端不必儲存 `"Blart Versenwald III"`，而可以設定 `min_values[i]="B"`、`max_values[i]="C"`。這讓寫入端可以截斷過大的值，寫入端也應藉此為索引結構的大小設定合理的上限。
+* 支援 ColumnIndex 的讀取端不應同時使用頁的統計資訊。寫入 ColumnIndex 結構時仍寫入頁層級統計資訊的唯一理由，是為了支援較舊的讀取端（不建議）。
 
-For ordered columns, this allows a reader to find matching pages by performing
-a binary search in `min_values` and `max_values`. For unordered columns, a
-reader can find matching pages by sequentially reading `min_values` and
-`max_values`.
+對於有序欄位，讀取端可以透過在 `min_values` 與 `max_values` 上進行二分搜尋，找出相符的頁。對於無序欄位，讀取端則可以依序讀取 `min_values` 與 `max_values`，找出相符的頁。
 
-For range scans, this approach can be extended to return ranges of rows, page
-indices, and page offsets to scan in each column. The reader can then
-initialize a scanner for each column and fast forward them to the start row of
-the scan.
+對於範圍掃描，此方法可以延伸為回傳各欄應掃描的列範圍、page index 與頁偏移量。接著，讀取端可以為每一欄初始化一個掃描器，並將其快轉到掃描的起始列。
 
-The `min_values` and `max_values` are calculated based on the `column_orders`
-field in the `FileMetaData` struct of the footer.
+`min_values` 與 `max_values` 是根據 footer 中 `FileMetaData` 結構的 `column_orders` 欄位計算的。

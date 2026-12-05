@@ -1,18 +1,18 @@
 ---
-title: "Sub-Projects"
-linkTitle: "Sub-Projects"
+title: "子專案"
+linkTitle: "子專案"
 weight: 1
 description: >
 ---
 
-The [parquet-format](https://github.com/apache/parquet-format) project contains format specifications and Thrift definitions of metadata required to properly read Parquet files.
+[parquet-format](https://github.com/apache/parquet-format) 專案包含格式規格，以及正確讀取 Parquet 檔案所需之中繼資料（metadata）的 Thrift 定義。
 
-The [parquet-java](https://github.com/apache/parquet-java) project is a Java library to read and write Parquet files. It consists of multiple sub-modules, which implement the core components of reading and writing a nested, column-oriented data stream, to and from the Parquet format, along with Hadoop Input/Output Formats, Pig loaders, and other Java-based utilities for interacting with Parquet.
+[parquet-java](https://github.com/apache/parquet-java) 專案是用來讀寫 Parquet 檔案的 Java 函式庫。它由多個子模組組成，這些子模組實作了讀寫巢狀、以欄為導向（column-oriented）之資料串流的核心元件，能與 Parquet 格式互相轉換；此外還包含 Hadoop Input/Output Formats、Pig loaders，以及其他以 Java 撰寫、用來與 Parquet 互動的工具。
 
-The [parquet-cpp](https://arrow.apache.org/docs/cpp/parquet.html) project is a C++ library to read-write Parquet files. It is part of the [Apache Arrow](https://arrow.apache.org/) C++ implementation, with bindings to Python, R, Ruby and C/GLib.
+[parquet-cpp](https://arrow.apache.org/docs/cpp/parquet.html) 專案是用來讀寫 Parquet 檔案的 C++ 函式庫。它是 [Apache Arrow](https://arrow.apache.org/) C++ 實作的一部分，並提供 Python、R、Ruby 與 C/GLib 的綁定（bindings）。
 
-The [parquet-rs](https://github.com/apache/arrow-rs/tree/main/parquet) project is a Rust library to read-write Parquet files.
+[parquet-rs](https://github.com/apache/arrow-rs/tree/main/parquet) 專案是用來讀寫 Parquet 檔案的 Rust 函式庫。
 
-The [parquet-go](https://github.com/apache/arrow-go/tree/main/parquet) project is a Golang library to read-write Parquet files. It is part of the [Apache Arrow](https://arrow.apache.org/) Go implementation.
+[parquet-go](https://github.com/apache/arrow-go/tree/main/parquet) 專案是用來讀寫 Parquet 檔案的 Golang 函式庫。它是 [Apache Arrow](https://arrow.apache.org/) Go 實作的一部分。
 
-The [parquet-compatibility](https://github.com/Parquet/parquet-compatibility) project (deprecated) contains compatibility tests that can be used to verify that implementations in different languages can read and write each other’s files. As of January 2022 compatibility tests only exist up to version 1.2.0.
+[parquet-compatibility](https://github.com/Parquet/parquet-compatibility) 專案（已棄用）包含相容性測試，可用來驗證不同語言的實作能否彼此讀寫對方的檔案。截至 2022 年 1 月，相容性測試僅涵蓋至 1.2.0 版為止。

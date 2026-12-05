@@ -48,60 +48,60 @@ validation:
 
 # BEGIN GENERATED NAV (tools/gen_nav.py) - do not edit by hand
 nav:
-  - "Documentation": index.md
-  - "Overview":
+  - "文件": index.md
+  - "概覽":
       - overview/index.md
-      - "Motivation": overview/motivation.md
-  - "Concepts":
+      - "設計動機": overview/motivation.md
+  - "概念":
       - concepts/index.md
-  - "File Format":
+  - "檔案格式":
       - file-format/index.md
-      - "Binary Protocol Extensions": file-format/binaryprotocolextensions.md
-      - "Configurations": file-format/configurations.md
-      - "Extensibility": file-format/extensibility.md
-      - "Metadata": file-format/metadata.md
-      - "Types":
+      - "二進位協定擴展（Binary Protocol Extensions）": file-format/binaryprotocolextensions.md
+      - "設定": file-format/configurations.md
+      - "可擴充性": file-format/extensibility.md
+      - "中繼資料（Metadata）": file-format/metadata.md
+      - "型別":
           - file-format/types/index.md
-          - "Geospatial Type": file-format/types/geospatial.md
-          - "Logical Types": file-format/types/logicaltypes.md
-          - "Variant Type": file-format/types/variantencoding.md
+          - "地理空間型別": file-format/types/geospatial.md
+          - "邏輯型別": file-format/types/logicaltypes.md
+          - "Variant 型別": file-format/types/variantencoding.md
           - "Variant Shredding": file-format/types/variantshredding.md
-      - "Nested Encoding": file-format/nestedencoding.md
-      - "Bloom Filter": file-format/bloomfilter.md
-      - "Data Pages":
+      - "巢狀編碼": file-format/nestedencoding.md
+      - "Bloom filter": file-format/bloomfilter.md
+      - "資料頁":
           - file-format/data-pages/index.md
-          - "Compression": file-format/data-pages/compression.md
-          - "Encodings": file-format/data-pages/encodings.md
-          - "Encryption": file-format/data-pages/encryption.md
-          - "ALP Encoding": file-format/data-pages/alpencoding.md
-          - "Checksumming": file-format/data-pages/checksumming.md
-          - "Column Chunks": file-format/data-pages/columnchunks.md
-          - "Error Recovery": file-format/data-pages/errorrecovery.md
-      - "Nulls": file-format/nulls.md
-      - "Page Index": file-format/pageindex.md
-      - "Implementation status": file-format/implementationstatus.md
-      - "Features and Versions": file-format/versions.md
-  - "Developer Guide":
+          - "壓縮": file-format/data-pages/compression.md
+          - "編碼": file-format/data-pages/encodings.md
+          - "加密": file-format/data-pages/encryption.md
+          - "ALP 編碼": file-format/data-pages/alpencoding.md
+          - "核對和": file-format/data-pages/checksumming.md
+          - "欄區塊": file-format/data-pages/columnchunks.md
+          - "錯誤復原": file-format/data-pages/errorrecovery.md
+      - "空值": file-format/nulls.md
+      - "Page index": file-format/pageindex.md
+      - "實作狀態": file-format/implementationstatus.md
+      - "功能與版本": file-format/versions.md
+  - "開發者指南":
       - contribution-guidelines/index.md
-      - "Sub-Projects": contribution-guidelines/sub-projects.md
-      - "Building Parquet": contribution-guidelines/building.md
-      - "Contributing to Parquet-Java": contribution-guidelines/contributing.md
-      - "Releasing Parquet-Java": contribution-guidelines/releasing.md
-  - "Resources":
+      - "子專案": contribution-guidelines/sub-projects.md
+      - "建置 Parquet": contribution-guidelines/building.md
+      - "為 Parquet-Java 貢獻": contribution-guidelines/contributing.md
+      - "發行 Parquet-Java": contribution-guidelines/releasing.md
+  - "學習資源":
       - learning-resources/index.md
-      - "Blog Posts":
+      - "部落格文章":
           - learning-resources/blog-posts/index.md
-      - "Presentations":
+      - "簡報":
           - learning-resources/presentations/index.md
           - "Spark Summit 2020": learning-resources/presentations/spark-summit-2020.md
           - "Hadoop Summit 2014": learning-resources/presentations/hadoop-summit-2014.md
           - "#CONF 2014": learning-resources/presentations/conf-2014-parquet-summit-twitter.md
           - "Strata 2013": learning-resources/presentations/strata-2013.md
-  - "Apache Software Foundation (ASF)":
+  - "Apache 軟體基金會 (ASF)":
       - asf/index.md
-      - "License": asf/license.md
-      - "Security": asf/security.md
-      - "Sponsor": asf/sponsor.md
-      - "Donate": asf/donate.md
-      - "Events": asf/events.md
+      - "授權條款": asf/license.md
+      - "安全性": asf/security.md
+      - "贊助": asf/sponsor.md
+      - "捐款": asf/donate.md
+      - "活動": asf/events.md
 # END GENERATED NAV

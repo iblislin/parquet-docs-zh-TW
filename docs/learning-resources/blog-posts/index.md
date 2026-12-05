@@ -1,13 +1,13 @@
 ---
-title: "Blog Posts"
-linkTitle: "Blog Posts"
+title: "部落格文章"
+linkTitle: "部落格文章"
 weight: 10
 description: >
-  Blog posts with content about the Parquet File Format.
+  關於 Parquet 檔案格式內容的部落格文章。
 ---
 
-* [Apache Parquet: Cost Efficiency @ Scale in Big Data File Format](https://eng.uber.com/cost-efficiency-big-data/)
+* [Apache Parquet：大數據檔案格式在規模化下的成本效益](https://eng.uber.com/cost-efficiency-big-data/)
 
-* [One Stone, Three Birds: Finer-Grained Encryption @ Apache Parquet](https://eng.uber.com/one-stone-three-birds-finer-grained-encryption-apache-parquet/)
+* [一石三鳥：Apache Parquet 的更細粒度加密](https://eng.uber.com/one-stone-three-birds-finer-grained-encryption-apache-parquet/)
 
-* [Designing a Parquet Catalog for InfluxDB IOx](https://www.influxdata.com/blog/designing-a-parquet-catalog-for-influxdb-iox/)
+* [為 InfluxDB IOx 設計 Parquet 目錄（catalog）](https://www.influxdata.com/blog/designing-a-parquet-catalog-for-influxdb-iox/)

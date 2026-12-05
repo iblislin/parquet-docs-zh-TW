@@ -1,34 +1,24 @@
 ---
-title: "Concepts"
-linkTitle: "Concepts"
+title: "概念"
+linkTitle: "概念"
 weight: 4
 description: >
-  Glossary of relevant terminology.
+  相關術語的詞彙表。
 ---
 
-  - *Block (HDFS block)*: This means a block in HDFS and the meaning is
-    unchanged for describing this file format.  The file format is
-    designed to work well on top of HDFS.
+  - *區塊（Block，HDFS block）*：指 HDFS 中的區塊，其含義在描述此檔案格式時不變。此檔案格式的設計目標是能在 HDFS 之上良好運作。
 
-  - *File*: A HDFS file that must include the metadata for the file.
-    It does not need to actually contain the data.
+  - *檔案（File）*：一個必須包含該檔案中繼資料（metadata）的 HDFS 檔案。它本身不一定要實際包含資料。
 
-  - *Row group*: A logical horizontal partitioning of the data into rows.
-    There is no physical structure that is guaranteed for a row group.
-    A row group consists of a column chunk for each column in the dataset.
+  - *列群組（row group）*：將資料以列為單位做的邏輯水平切分。列群組並不保證任何特定的實體結構。一個列群組由資料集中每個欄位各一個的欄區塊（column chunk）組成。
 
-  - *Column chunk*: A chunk of the data for a particular column.  They live
-    in a particular row group and are guaranteed to be contiguous in the file.
+  - *欄區塊*：某個特定欄位的一段資料。欄區塊位於特定的列群組中，並保證在檔案內是連續的。
 
-  - *Page*: Column chunks are divided up into pages.  A page is conceptually
-    an indivisible unit (in terms of compression and encoding).  There can
-    be multiple page types which are interleaved in a column chunk.
+  - *頁（page）*：欄區塊會被切分為數個頁。在壓縮與編碼的層級上，頁在概念上是不可再分的單位。同一個欄區塊中可以有多種頁型別（page type）交錯排列。
 
-Hierarchically, a file consists of one or more row groups.  A row group
-contains exactly one column chunk per column.  Column chunks contain one or
-more pages.
+依層級來看，一個檔案由一個或多個列群組組成。每個列群組恰好包含每個欄位的一個欄區塊。欄區塊則包含一個或多個頁。
 
-## Unit of parallelization {#unit-of-parallelization}
-  - MapReduce - File/Row Group
-  - IO - Column chunk
-  - Encoding/Compression - Page
+## 平行化的單位 {#unit-of-parallelization}
+  - MapReduce - 檔案／列群組
+  - IO - 欄區塊
+  - 編碼／壓縮 - 頁

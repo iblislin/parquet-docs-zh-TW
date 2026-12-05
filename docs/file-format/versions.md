@@ -1,65 +1,40 @@
 ---
-title: "Parquet format versions"
-linkTitle: "Features and Versions"
+title: "Parquet 格式版本"
+linkTitle: "功能與版本"
 weight: 9
 ---
 
-This page describes how features are added to the [Parquet format
-specification](https://github.com/apache/parquet-format) and how they affect
-reader and writer compatibility. See the
-[Implementation status](implementationstatus.md) page for which implementations
-(arrow, parquet-java, arrow-rs, etc.) support each feature.
+本頁說明功能如何加入 [Parquet 格式規範](https://github.com/apache/parquet-format)，以及這些功能如何影響讀取器（reader）與寫入器（writer）的相容性。若要查看各實作（arrow、parquet-java、arrow-rs 等）支援哪些功能，請參閱[實作狀態](implementationstatus.md)頁面。
 
-*Note*: If you find out-of-date information, please open an issue or pull request.
+*注意*：若您發現資訊過時，請開立 issue 或提交 pull request。
 
-## Feature compatibility {#feature-compatibility}
+## 功能相容性 {#feature-compatibility}
 
-The Parquet format spec [classifies changes] by their effect on reader and
-writer compatibility. Changes differ in their *forward* compatibility — whether
-an older reader can read files that use a newer feature.
+Parquet 格式規範會依變更對讀取器與寫入器相容性的影響，[將變更分類][classifies changes]。各項變更的*向前相容性*（forward compatibility，即較舊的讀取器能否讀取使用較新功能的檔案）並不相同。
 
-**Forward compatible** features remain **readable by older readers**, with a
-possibly degraded experience: some metadata may be missing or performance may
-suffer, but the reader does not fail. Examples:
+**向前相容**的功能仍然**可被較舊的讀取器讀取**，但體驗可能會打折：部分中繼資料可能遺失，或效能可能下降，不過讀取器不會失敗。例如：
 
-* **Bloom filters**: a reader that ignores them skips the pruning metadata but
-  still reads the data correctly.
-* **Logical type annotations** such as `VARIANT`: an older reader reads the
-  underlying physical column (e.g. `BYTE_ARRAY`) as raw bytes without applying
-  the logical type.
+* **Bloom filter**：忽略它們的讀取器會略過用於篩選的中繼資料，但仍能正確讀取資料。
+* **邏輯型式註記**，例如 `VARIANT`：較舊的讀取器會將底層的實體欄位（例如 `BYTE_ARRAY`）當作原始位元組讀取，而不套用邏輯型式。
 
-**Forward incompatible** features make the data **unreadable** to older software.
-Examples:
+**向前不相容**的功能會使資料對較舊的軟體**無法讀取**。例如：
 
-* **New encodings** (e.g. the `DELTA_*` encodings, `BYTE_STREAM_SPLIT`,
-  `RLE_DICTIONARY`): a reader that does not implement them cannot decode the
-  column values.
-* **Data Page V2 headers**: a reader that only understands `DataPageHeader`
-  cannot parse `DataPageHeaderV2` pages.
+* **新的編碼**（例如 `DELTA_*` 編碼、`BYTE_STREAM_SPLIT`、`RLE_DICTIONARY`）：未實作這些編碼的讀取器無法解碼欄位值。
+* **Data Page V2 標頭**：只能理解 `DataPageHeader` 的讀取器無法解析 `DataPageHeaderV2` 頁（page）。
 
 [classifies changes]: https://github.com/apache/parquet-format/blob/master/CONTRIBUTING.md#compatibility-and-feature-enablement
 
-## `FileMetadata` version field {#filemetadata-version-field}
+## `FileMetadata` 版本欄位 {#filemetadata-version-field}
 
-Each Parquet file has a `version` field in the [`thrift FileMetadata`]. This
-field has historically been used inconsistently: writers populate `1` or `2`
-without a consistent relationship to the features actually used. See the
-[note in parquet.thrift] and [this discussion][closing-out-2.0] for details.
+每個 Parquet 檔案都在 [`thrift FileMetadata`] 中有一個 `version` 欄位。此欄位過去的使用方式並不一致：寫入器會填入 `1` 或 `2`，卻與實際使用的功能沒有一致的對應關係。詳情請參閱 [parquet.thrift 中的註記][note in parquet.thrift] 與[這則討論][closing-out-2.0]。
 
-## `parquet-format` release versions {#parquet-format-release-versions}
+## `parquet-format` 發行版本 {#parquet-format-release-versions}
 
-The Thrift definition is released independently of implementations such as
-parquet-java or arrow-rs, following the Apache release process. This
-release version is not recorded in the FileMetaData. Note that
-release numbering **DOES NOT FOLLOW** [semantic versioning]:
-minor releases (e.g. `2.10.0` to `2.11.0`) sometimes contain forward
-incompatible features.
+Thrift 定義獨立於 parquet-java 或 arrow-rs 等實作，依循 Apache 的發行流程發行。此發行版本不會記錄在 FileMetadata 中。請注意，發行編號**並不遵循** [semantic versioning]：次要版本（例如從 `2.10.0` 到 `2.11.0`）有時會包含向前不相容的功能。
 
-## Adding new features {#adding-new-features}
+## 加入新功能 {#adding-new-features}
 
-New features are added by discussion and voting on the [parquet dev mailing list]
-(full process in the [contributing guide]). Once approved, a feature is added to the spec and ships in
-the next parquet-format release.
+新功能需透過 [parquet 開發郵件列表][parquet dev mailing list] 的討論與投票加入（完整流程請參閱 [貢獻指南][contributing guide]）。獲得核准後，功能會加入規範，並隨下一次 parquet-format 發行一同釋出。
 
 [parquet dev mailing list]: https://lists.apache.org/list.html?dev@parquet.apache.org
 [semantic versioning]: https://semver.org/
@@ -70,26 +45,23 @@ the next parquet-format release.
 [encrypted footer]: https://github.com/apache/parquet-format/blob/master/Encryption.md#54-encrypted-footer-mode
 [plaintext footer]: https://github.com/apache/parquet-format/blob/master/Encryption.md#55-plaintext-footer-mode
 
-## Forward incompatible features by version {#forward-incompatible-features-by-version}
+## 依版本列出的向前不相容功能 {#forward-incompatible-features-by-version}
 
-Forward incompatible features and the format version each became available in. 
-Columns include:
+下表列出各項向前不相容功能，以及每項功能開始可用的格式版本。各欄包括：
 
-* **Release**: The parquet-format version the feature was released in.
-* **Source**: Link to all changes in the parquet-format release.
-* **PRs**: The specific pull requests that added the feature to the
-  specification (features added before Parquet moved to Apache in 2014 have no
-  entry, as the original pull request records no longer exist).
-* **Approved**: The mailing list thread where the feature was approved.
+* **發行版本**：功能所屬的 parquet-format 發行版本。
+* **來源**：連結到 parquet-format 該次發行中的所有變更。
+* **PR**：將功能加入規範的特定 pull request（在 Parquet 於 2014 年移入 Apache 之前加入的功能沒有對應項目，因為原始的 pull request 紀錄已不存在）。
+* **核准**：核准該功能的郵件列表討論串。
 
 <!-- Data driven table, see /layouts/shortcodes -->
-| Feature | Release | Source | PRs | Approved | Notes |
+| 功能 | 發行版本 | 來源 | PR | 核准 | 備註 |
 | --- | --- | --- | --- | --- | --- |
-| [ALP](https://github.com/apache/parquet-format/blob/master/AlpEncoding.md) | [2.14.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.14.0) | [2.13.0..2.14.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.13.0...apache-parquet-format-2.14.0) | [#557](https://github.com/apache/parquet-format/pull/557) | [2026-07-23](https://lists.apache.org/thread/ld025dzycrhm6dgh8p6157to7d9x8pon) | In [Preview](https://github.com/apache/parquet-format/blob/master/Encodings.md#adaptive-lossless-floating-point-alp--10): the specification is stable but ecosystem implementations are ongoing |
-| [BYTE_STREAM_SPLIT<br/>(Additional Types)](https://github.com/apache/parquet-format/blob/master/Encodings.md#byte-stream-split-byte_stream_split--9) | [2.11.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.11.0) | [2.10.0..2.11.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.10.0...apache-parquet-format-2.11.0) | [#229](https://github.com/apache/parquet-format/pull/229) | [2024-03-18](https://lists.apache.org/thread/nlsj0ftxy7y4ov1678rgy5zc7dmogg6q) |  |
+| [ALP](https://github.com/apache/parquet-format/blob/master/AlpEncoding.md) | [2.14.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.14.0) | [2.13.0..2.14.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.13.0...apache-parquet-format-2.14.0) | [#557](https://github.com/apache/parquet-format/pull/557) | [2026-07-23](https://lists.apache.org/thread/ld025dzycrhm6dgh8p6157to7d9x8pon) | 處於[預覽](https://github.com/apache/parquet-format/blob/master/Encodings.md#adaptive-lossless-floating-point-alp--10)階段：規範已穩定，但生態系統中的實作仍在進行中 |
+| [BYTE_STREAM_SPLIT<br/>（額外型別）](https://github.com/apache/parquet-format/blob/master/Encodings.md#byte-stream-split-byte_stream_split--9) | [2.11.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.11.0) | [2.10.0..2.11.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.10.0...apache-parquet-format-2.11.0) | [#229](https://github.com/apache/parquet-format/pull/229) | [2024-03-18](https://lists.apache.org/thread/nlsj0ftxy7y4ov1678rgy5zc7dmogg6q) |  |
 | [LZ4_RAW](https://github.com/apache/parquet-format/blob/master/Compression.md#lz4_raw) | [2.9.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.9.0) | [2.8.0..2.9.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.8.0...apache-parquet-format-2.9.0) | [#168](https://github.com/apache/parquet-format/pull/168) |  |  |
 | [BYTE_STREAM_SPLIT](https://github.com/apache/parquet-format/blob/master/Encodings.md#byte-stream-split-byte_stream_split--9) | [2.8.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.8.0) | [2.7.0..2.8.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.7.0...apache-parquet-format-2.8.0) | [#144](https://github.com/apache/parquet-format/pull/144) | [2019-12-03](https://lists.apache.org/thread/xs5qt2odm299pxgqb22mty2csc1so5yr) |  |
-| [Modular encryption](https://github.com/apache/parquet-format/blob/master/Encryption.md) | [2.7.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.7.0) | [2.6.0..2.7.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.6.0...apache-parquet-format-2.7.0) | [#94](https://github.com/apache/parquet-format/pull/94), [#142](https://github.com/apache/parquet-format/pull/142) | [2019-01-16](https://lists.apache.org/thread/l8zcwnbrnhjh3w2k1lyb0v6ct5lnzr0h) |  |
+| [模組化加密](https://github.com/apache/parquet-format/blob/master/Encryption.md) | [2.7.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.7.0) | [2.6.0..2.7.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.6.0...apache-parquet-format-2.7.0) | [#94](https://github.com/apache/parquet-format/pull/94), [#142](https://github.com/apache/parquet-format/pull/142) | [2019-01-16](https://lists.apache.org/thread/l8zcwnbrnhjh3w2k1lyb0v6ct5lnzr0h) |  |
 | [ZSTD](https://github.com/apache/parquet-format/blob/master/Compression.md#zstd) | [2.4.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.4.0) | [2.3.1..2.4.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.3.1...apache-parquet-format-2.4.0) | [#70](https://github.com/apache/parquet-format/pull/70) |  |  |
 | [LZ4 (deprecated)](https://github.com/apache/parquet-format/blob/master/Compression.md#lz4) | [2.4.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.4.0) | [2.3.1..2.4.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.3.1...apache-parquet-format-2.4.0) | [#70](https://github.com/apache/parquet-format/pull/70), [#168](https://github.com/apache/parquet-format/pull/168) |  |  |
 | [BROTLI](https://github.com/apache/parquet-format/blob/master/Compression.md#brotli) | [2.4.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.4.0) | [2.3.1..2.4.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.3.1...apache-parquet-format-2.4.0) | [#40](https://github.com/apache/parquet-format/pull/40) |  |  |
@@ -116,43 +88,39 @@ Columns include:
 | [LZO](https://github.com/apache/parquet-format/blob/master/Compression.md#lzo) | [1.0.0](https://github.com/apache/parquet-format/releases/tag/parquet-format-1.0.0) | [1.0.0](https://github.com/apache/parquet-format/tree/parquet-format-1.0.0) |  |  |  |
 | [GZIP](https://github.com/apache/parquet-format/blob/master/Compression.md#gzip) | [1.0.0](https://github.com/apache/parquet-format/releases/tag/parquet-format-1.0.0) | [1.0.0](https://github.com/apache/parquet-format/tree/parquet-format-1.0.0) |  |  |  |
 
-> **Note:** Files with an [encrypted footer] use different magic bytes (`PARE`
-> instead of `PAR1`), making it clear to readers they must support modular
-> encryption to read the file; [plaintext footer] files use `PAR1` so legacy
-> readers can still read their unencrypted columns.
+> **注意：**使用 [加密 footer][encrypted footer] 的檔案採用不同的 magic bytes（`PARE` 而非 `PAR1`），讓讀取器清楚知道必須支援模組化加密才能讀取該檔案；[明文 footer][plaintext footer] 的檔案則使用 `PAR1`，因此舊版讀取器仍能讀取其未加密的欄位。
 
-## Forward compatible additions {#forward-compatible-additions}
+## 向前相容的新增功能 {#forward-compatible-additions}
 
-Older readers can read files that use these features but may not understand the
-new information.
+較舊的讀取器可以讀取使用這些功能的檔案，但可能無法理解其中的新資訊。
 
 <!-- Data driven table, see /layouts/shortcodes -->
-| Feature | Release | Source | PRs | Approved | Notes |
+| 功能 | 發行版本 | 來源 | PR | 核准 | 備註 |
 | --- | --- | --- | --- | --- | --- |
-| [FILE (group)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#file) | [2.14.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.14.0) | [2.13.0..2.14.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.13.0...apache-parquet-format-2.14.0) | [#585](https://github.com/apache/parquet-format/pull/585), [#603](https://github.com/apache/parquet-format/pull/603) | [2026-07-18](https://lists.apache.org/thread/lbtdvq63382fgl2049zb6vn396h9lmfz) |  |
-| [INT96 chronological timestamp order](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift#L1085) | [2.14.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.14.0) | [2.13.0..2.14.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.13.0...apache-parquet-format-2.14.0) | [#584](https://github.com/apache/parquet-format/pull/584) | [2026-07-06](https://lists.apache.org/thread/4kq2gfgx3cmow26h8ofd93653z9zhs2t) |  |
-| [IEEE 754 total order and NaN counts](https://github.com/apache/parquet-format/blob/master/src/main/thrift/parquet.thrift#L1061) | [2.13.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.13.0) | [2.12.0..2.13.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.12.0...apache-parquet-format-2.13.0) | [#514](https://github.com/apache/parquet-format/pull/514) | [2026-05-26](https://lists.apache.org/thread/h0k0hqo0sojqphnbnrkp8b0gmwdzq9on) |  |
+| [FILE（群組）](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#file) | [2.14.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.14.0) | [2.13.0..2.14.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.13.0...apache-parquet-format-2.14.0) | [#585](https://github.com/apache/parquet-format/pull/585), [#603](https://github.com/apache/parquet-format/pull/603) | [2026-07-18](https://lists.apache.org/thread/lbtdvq63382fgl2049zb6vn396h9lmfz) |  |
+| [INT96 時間戳記的時間順序](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift#L1085) | [2.14.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.14.0) | [2.13.0..2.14.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.13.0...apache-parquet-format-2.14.0) | [#584](https://github.com/apache/parquet-format/pull/584) | [2026-07-06](https://lists.apache.org/thread/4kq2gfgx3cmow26h8ofd93653z9zhs2t) |  |
+| [IEEE 754 全序與 NaN 計數](https://github.com/apache/parquet-format/blob/master/src/main/thrift/parquet.thrift#L1061) | [2.13.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.13.0) | [2.12.0..2.13.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.12.0...apache-parquet-format-2.13.0) | [#514](https://github.com/apache/parquet-format/pull/514) | [2026-05-26](https://lists.apache.org/thread/h0k0hqo0sojqphnbnrkp8b0gmwdzq9on) |  |
 | [Variant shredding](https://github.com/apache/parquet-format/blob/master/VariantShredding.md) | [2.12.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.12.0) | [2.11.0..2.12.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.11.0...apache-parquet-format-2.12.0) | [#456](https://github.com/apache/parquet-format/pull/456), [#461](https://github.com/apache/parquet-format/pull/461) | [2025-08-24](https://lists.apache.org/thread/obn1yzhgm5zlznwrdpg7f66mswwooxw7) |  |
 | [VARIANT](https://github.com/apache/parquet-format/blob/master/VariantEncoding.md) | [2.12.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.12.0) | [2.11.0..2.12.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.11.0...apache-parquet-format-2.12.0) | [#456](https://github.com/apache/parquet-format/pull/456), [#460](https://github.com/apache/parquet-format/pull/460) | [2025-08-24](https://lists.apache.org/thread/obn1yzhgm5zlznwrdpg7f66mswwooxw7) |  |
 | [GEOMETRY (BYTE_ARRAY)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#geometry) | [2.11.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.11.0) | [2.10.0..2.11.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.10.0...apache-parquet-format-2.11.0) | [#240](https://github.com/apache/parquet-format/pull/240) | [2025-02-09](https://lists.apache.org/thread/s6s714c98cn9gg22mnk5nsn7xymym8xo) |  |
 | [GEOGRAPHY (BYTE_ARRAY)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#geography) | [2.11.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.11.0) | [2.10.0..2.11.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.10.0...apache-parquet-format-2.11.0) | [#240](https://github.com/apache/parquet-format/pull/240) | [2025-02-09](https://lists.apache.org/thread/s6s714c98cn9gg22mnk5nsn7xymym8xo) |  |
-| [Geospatial statistics](https://github.com/apache/parquet-format/blob/master/Geospatial.md#statistics) | [2.11.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.11.0) | [2.10.0..2.11.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.10.0...apache-parquet-format-2.11.0) | [#240](https://github.com/apache/parquet-format/pull/240) | [2025-02-09](https://lists.apache.org/thread/s6s714c98cn9gg22mnk5nsn7xymym8xo) |  |
-| [Binary protocol extensions](https://github.com/apache/parquet-format/blob/master/BinaryProtocolExtensions.md) | [2.11.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.11.0) | [2.10.0..2.11.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.10.0...apache-parquet-format-2.11.0) | [#254](https://github.com/apache/parquet-format/pull/254) | [2024-09-06](https://lists.apache.org/thread/x3472kldrq5kjnld9ztj1jozz25f40hg) |  |
+| [地理空間統計資訊](https://github.com/apache/parquet-format/blob/master/Geospatial.md#statistics) | [2.11.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.11.0) | [2.10.0..2.11.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.10.0...apache-parquet-format-2.11.0) | [#240](https://github.com/apache/parquet-format/pull/240) | [2025-02-09](https://lists.apache.org/thread/s6s714c98cn9gg22mnk5nsn7xymym8xo) |  |
+| [二進位協定擴展](https://github.com/apache/parquet-format/blob/master/BinaryProtocolExtensions.md) | [2.11.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.11.0) | [2.10.0..2.11.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.10.0...apache-parquet-format-2.11.0) | [#254](https://github.com/apache/parquet-format/pull/254) | [2024-09-06](https://lists.apache.org/thread/x3472kldrq5kjnld9ztj1jozz25f40hg) |  |
 | [FLOAT16 (FIXED_LEN_BYTE_ARRAY(2))](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#float16) | [2.10.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.10.0) | [2.9.0..2.10.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.9.0...apache-parquet-format-2.10.0) | [#184](https://github.com/apache/parquet-format/pull/184) | [2023-10-13](https://lists.apache.org/thread/gyvqcx9ssxkjlrwogqwy7n4z6ofdm871) |  |
-| [Size statistics](https://github.com/apache/parquet-format/blob/96656a543a2165d57cc1c9abefaad7f9aeb563a5/src/main/thrift/parquet.thrift#L202) | [2.10.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.10.0) | [2.9.0..2.10.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.9.0...apache-parquet-format-2.10.0) | [#197](https://github.com/apache/parquet-format/pull/197) | [2023-11-14](https://lists.apache.org/thread/wgobz41mfldbhqpg9q4mdwypghg2cxg2) |  |
-| [Bloom filter length](https://github.com/apache/parquet-format/blob/96656a543a2165d57cc1c9abefaad7f9aeb563a5/src/main/thrift/parquet.thrift#L933) | [2.10.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.10.0) | [2.9.0..2.10.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.9.0...apache-parquet-format-2.10.0) | [#194](https://github.com/apache/parquet-format/pull/194) |  |  |
-| [xxHash-based bloom filters](https://github.com/apache/parquet-format/blob/master/BloomFilter.md) | [2.7.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.7.0) | [2.6.0..2.7.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.6.0...apache-parquet-format-2.7.0) | [#112](https://github.com/apache/parquet-format/pull/112), [#145](https://github.com/apache/parquet-format/pull/145) | [2019-09-09](https://lists.apache.org/thread/ktdx1xp0d2gjfgkcvd29zxvt3cgg88bo) |  |
+| [大小統計資訊](https://github.com/apache/parquet-format/blob/96656a543a2165d57cc1c9abefaad7f9aeb563a5/src/main/thrift/parquet.thrift#L202) | [2.10.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.10.0) | [2.9.0..2.10.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.9.0...apache-parquet-format-2.10.0) | [#197](https://github.com/apache/parquet-format/pull/197) | [2023-11-14](https://lists.apache.org/thread/wgobz41mfldbhqpg9q4mdwypghg2cxg2) |  |
+| [Bloom filter 長度](https://github.com/apache/parquet-format/blob/96656a543a2165d57cc1c9abefaad7f9aeb563a5/src/main/thrift/parquet.thrift#L933) | [2.10.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.10.0) | [2.9.0..2.10.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.9.0...apache-parquet-format-2.10.0) | [#194](https://github.com/apache/parquet-format/pull/194) |  |  |
+| [基於 xxHash 的 Bloom filter](https://github.com/apache/parquet-format/blob/master/BloomFilter.md) | [2.7.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.7.0) | [2.6.0..2.7.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.6.0...apache-parquet-format-2.7.0) | [#112](https://github.com/apache/parquet-format/pull/112), [#145](https://github.com/apache/parquet-format/pull/145) | [2019-09-09](https://lists.apache.org/thread/ktdx1xp0d2gjfgkcvd29zxvt3cgg88bo) |  |
 | [UUID (FIXED_LEN_BYTE_ARRAY(16))](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#uuid) | [2.6.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.6.0) | [2.5.0..2.6.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.5.0...apache-parquet-format-2.6.0) | [#71](https://github.com/apache/parquet-format/pull/71), [#93](https://github.com/apache/parquet-format/pull/93) |  |  |
-| [Nanosecond TIME/TIMESTAMP](https://github.com/apache/parquet-format/blob/96656a543a2165d57cc1c9abefaad7f9aeb563a5/src/main/thrift/parquet.thrift#L352) | [2.6.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.6.0) | [2.5.0..2.6.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.5.0...apache-parquet-format-2.6.0) | [#102](https://github.com/apache/parquet-format/pull/102) |  |  |
-| [UNKNOWN (always null)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#unknown-always-null) | [2.4.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.4.0) | [2.3.1..2.4.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.3.1...apache-parquet-format-2.4.0) | [#51](https://github.com/apache/parquet-format/pull/51) |  |  |
-| [LogicalType union](https://github.com/apache/parquet-format/blob/96656a543a2165d57cc1c9abefaad7f9aeb563a5/src/main/thrift/parquet.thrift#L471) | [2.4.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.4.0) | [2.3.1..2.4.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.3.1...apache-parquet-format-2.4.0) | [#51](https://github.com/apache/parquet-format/pull/51) |  | Supersedes `ConvertedType` enum<br/>deprecated in [2.9.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.9.0) |
+| [奈秒 TIME/TIMESTAMP](https://github.com/apache/parquet-format/blob/96656a543a2165d57cc1c9abefaad7f9aeb563a5/src/main/thrift/parquet.thrift#L352) | [2.6.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.6.0) | [2.5.0..2.6.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.5.0...apache-parquet-format-2.6.0) | [#102](https://github.com/apache/parquet-format/pull/102) |  |  |
+| [UNKNOWN（一律為 null）](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#unknown-always-null) | [2.4.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.4.0) | [2.3.1..2.4.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.3.1...apache-parquet-format-2.4.0) | [#51](https://github.com/apache/parquet-format/pull/51) |  |  |
+| [LogicalType union](https://github.com/apache/parquet-format/blob/96656a543a2165d57cc1c9abefaad7f9aeb563a5/src/main/thrift/parquet.thrift#L471) | [2.4.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.4.0) | [2.3.1..2.4.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.3.1...apache-parquet-format-2.4.0) | [#51](https://github.com/apache/parquet-format/pull/51) |  | 取代 `ConvertedType` 列舉<br/>已於 [2.9.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.9.0) 標示為 deprecated |
 | [TIME (INT64)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#time) | [2.4.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.4.0) | [2.3.1..2.4.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.3.1...apache-parquet-format-2.4.0) | [#23](https://github.com/apache/parquet-format/pull/23) |  |  |
 | [Page index](https://github.com/apache/parquet-format/blob/master/PageIndex.md) | [2.4.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.4.0) | [2.3.1..2.4.0](https://github.com/apache/parquet-format/compare/apache-parquet-format-2.3.1...apache-parquet-format-2.4.0) | [#72](https://github.com/apache/parquet-format/pull/72) |  |  |
 | [TIMESTAMP (INT64)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#timestamp) | [2.2.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.2.0) | [2.1.0..2.2.0](https://github.com/apache/parquet-format/compare/parquet-format-2.1.0...apache-parquet-format-2.2.0) | [#3](https://github.com/apache/parquet-format/pull/3), [#5](https://github.com/apache/parquet-format/pull/5), [#23](https://github.com/apache/parquet-format/pull/23) |  |  |
 | [TIME (INT32)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#time) | [2.2.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.2.0) | [2.1.0..2.2.0](https://github.com/apache/parquet-format/compare/parquet-format-2.1.0...apache-parquet-format-2.2.0) | [#3](https://github.com/apache/parquet-format/pull/3), [#5](https://github.com/apache/parquet-format/pull/5) |  |  |
 | [JSON (BYTE_ARRAY)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#json) | [2.2.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.2.0) | [2.1.0..2.2.0](https://github.com/apache/parquet-format/compare/parquet-format-2.1.0...apache-parquet-format-2.2.0) | [#3](https://github.com/apache/parquet-format/pull/3), [#5](https://github.com/apache/parquet-format/pull/5) |  |  |
 | [INTERVAL (FIXED_LEN_BYTE_ARRAY(12))](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#interval) | [2.2.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.2.0) | [2.1.0..2.2.0](https://github.com/apache/parquet-format/compare/parquet-format-2.1.0...apache-parquet-format-2.2.0) | [#3](https://github.com/apache/parquet-format/pull/3), [#5](https://github.com/apache/parquet-format/pull/5) |  |  |
-| [Signed and unsigned integer logical types (INT32, INT64)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#signed-integers) | [2.2.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.2.0) | [2.1.0..2.2.0](https://github.com/apache/parquet-format/compare/parquet-format-2.1.0...apache-parquet-format-2.2.0) | [#3](https://github.com/apache/parquet-format/pull/3), [#5](https://github.com/apache/parquet-format/pull/5), [#51](https://github.com/apache/parquet-format/pull/51) |  |  |
+| [帶正負號與無正負號整數邏輯型式 (INT32, INT64)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#signed-integers) | [2.2.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.2.0) | [2.1.0..2.2.0](https://github.com/apache/parquet-format/compare/parquet-format-2.1.0...apache-parquet-format-2.2.0) | [#3](https://github.com/apache/parquet-format/pull/3), [#5](https://github.com/apache/parquet-format/pull/5), [#51](https://github.com/apache/parquet-format/pull/51) |  |  |
 | [DATE (INT32)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#date) | [2.2.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.2.0) | [2.1.0..2.2.0](https://github.com/apache/parquet-format/compare/parquet-format-2.1.0...apache-parquet-format-2.2.0) | [#3](https://github.com/apache/parquet-format/pull/3), [#5](https://github.com/apache/parquet-format/pull/5) |  |  |
 | [BSON (BYTE_ARRAY)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#bson) | [2.2.0](https://github.com/apache/parquet-format/releases/tag/apache-parquet-format-2.2.0) | [2.1.0..2.2.0](https://github.com/apache/parquet-format/compare/parquet-format-2.1.0...apache-parquet-format-2.2.0) | [#3](https://github.com/apache/parquet-format/pull/3), [#5](https://github.com/apache/parquet-format/pull/5) |  |  |
 | [DECIMAL (INT64)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#decimal) | [2.1.0](https://github.com/apache/parquet-format/releases/tag/parquet-format-2.1.0) | [2.0.0..2.1.0](https://github.com/apache/parquet-format/compare/parquet-format-2.0.0...parquet-format-2.1.0) |  |  |  |
@@ -163,4 +131,4 @@ new information.
 | [STRING (BYTE_ARRAY)](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#string) | [1.0.0](https://github.com/apache/parquet-format/releases/tag/parquet-format-1.0.0) | [1.0.0](https://github.com/apache/parquet-format/tree/parquet-format-1.0.0) |  |  |  |
 | [MAP](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#maps) | [1.0.0](https://github.com/apache/parquet-format/releases/tag/parquet-format-1.0.0) | [1.0.0](https://github.com/apache/parquet-format/tree/parquet-format-1.0.0) |  |  |  |
 | [LIST](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#lists) | [1.0.0](https://github.com/apache/parquet-format/releases/tag/parquet-format-1.0.0) | [1.0.0](https://github.com/apache/parquet-format/tree/parquet-format-1.0.0) |  |  |  |
-| [Page CRC32 checksum](https://github.com/apache/parquet-format/blob/96656a543a2165d57cc1c9abefaad7f9aeb563a5/src/main/thrift/parquet.thrift#L829) | [1.0.0](https://github.com/apache/parquet-format/releases/tag/parquet-format-1.0.0) | [1.0.0](https://github.com/apache/parquet-format/tree/parquet-format-1.0.0) |  |  |  |
+| [頁 CRC32 核對和](https://github.com/apache/parquet-format/blob/96656a543a2165d57cc1c9abefaad7f9aeb563a5/src/main/thrift/parquet.thrift#L829) | [1.0.0](https://github.com/apache/parquet-format/releases/tag/parquet-format-1.0.0) | [1.0.0](https://github.com/apache/parquet-format/tree/parquet-format-1.0.0) |  |  |  |

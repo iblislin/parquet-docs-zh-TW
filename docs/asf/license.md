@@ -1,7 +1,7 @@
 ---
-title: "License"
-linkTitle: "License"
+title: "授權條款"
+linkTitle: "授權條款"
 weight: 1
 ---
 
-[License](https://www.apache.org/licenses/)
+[授權條款](https://www.apache.org/licenses/)

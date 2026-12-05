@@ -4,30 +4,24 @@ linkTitle: "Variant Shredding"
 weight: 5
 ---
 
-The Variant type is designed to store and process semi-structured data efficiently, even with heterogeneous values.
-Query engines encode each Variant value in a self-describing format, and store it as a group containing `value` and `metadata` binary fields in Parquet.
-Since data is often partially homogeneous, it can be beneficial to extract certain fields into separate Parquet columns to further improve performance.
-This process is called **shredding**.
+Variant 型別的設計目標，是即使數值型態各異，也能高效地儲存與處理半結構化資料。查詢引擎會以自我描述（self-describing）的格式編碼每個 Variant 值，並在 Parquet 中將其儲存為一個群組（group），內含 `value` 與 `metadata` 兩個 binary 欄位。由於資料往往只是部分同質，將某些欄位抽出成獨立的 Parquet column，可進一步提升效能。此過程稱為 **shredding**。
 
-Shredding enables the use of Parquet's columnar representation for more compact data encoding, column statistics for data skipping, and partial projections.
+Shredding 讓我們能利用 Parquet 的 columnar 表示法來達成更精簡的資料編碼、利用 column statistics 進行 data skipping，並支援部分投影（partial projections）。
 
-For example, the query `SELECT variant_get(event, '$.event_ts', 'timestamp') FROM tbl` only needs to load field `event_ts`, and if that column is shredded, it can be read by columnar projection without reading or deserializing the rest of the `event` Variant.
-Similarly, for the query `SELECT * FROM tbl WHERE variant_get(event, '$.event_type', 'string') = 'signup'`, the `event_type` shredded column metadata can be used for skipping and to lazily load the rest of the Variant.
+例如，查詢 `SELECT variant_get(event, '$.event_ts', 'timestamp') FROM tbl` 只需要載入 `event_ts` 欄位；若該 column 已經過 shredding，就能透過 columnar projection 讀取，而不必讀取或反序列化 `event` Variant 的其餘部分。同樣地，對於查詢 `SELECT * FROM tbl WHERE variant_get(event, '$.event_type', 'string') = 'signup'`，`event_type` 這個已 shredding 的 column 之中繼資料可用於跳過資料，並可以延遲（lazily）方式載入 Variant 的其餘部分。
 
-## Variant Metadata {#variant-metadata}
+## Variant 中繼資料 {#variant-metadata}
 
-Variant metadata is stored in the top-level Variant group in a binary `metadata` column regardless of whether the Variant value is shredded.
+無論 Variant 值是否經過 shredding，Variant 中繼資料都會儲存在最上層的 Variant 群組中、名為 `metadata` 的 binary column 內。
 
-All `value` columns within the Variant must use the same `metadata`.
-All field names of a Variant, whether shredded or not, must be present in the metadata.
+Variant 內所有 `value` column 都必須使用相同的 `metadata`。
+Variant 的所有欄位名稱（無論是否經過 shredding）都必須存在於 metadata 中。
 
-## Value Shredding {#value-shredding}
+## 值的 Shredding {#value-shredding}
 
-Variant values are stored in Parquet fields named `value`.
-Each `value` field may have an associated shredded field named `typed_value` that stores the value when it matches a specific type.
-When `typed_value` is present, readers **must** reconstruct shredded values according to this specification.
+Variant 值儲存在名為 `value` 的 Parquet 欄位中。每個 `value` 欄位可能有一個相關聯、名為 `typed_value` 的 shredded 欄位，當值符合特定型別時，會將值儲存於其中。若存在 `typed_value`，讀取端**必須**依照本規範重建 shredded 值。
 
-For example, a Variant field, `measurement` may be shredded as long values by adding `typed_value` with type `int64`:
+例如，可將 Variant 欄位 `measurement` 以 `int64` 型別的 `typed_value` 來 shredding 成 long 值：
 ```
 required group measurement (VARIANT(1)) {
   required binary metadata;
@@ -36,38 +30,35 @@ required group measurement (VARIANT(1)) {
 }
 ```
 
-The Parquet columns used to store variant metadata and values must be accessed by name, not by position.
+存放 variant metadata 與 values 的 Parquet column 必須以名稱存取，而非以位置存取。
 
-The series of measurements `34, null, "n/a", 100` would be stored as:
+一系列的測量值 `34, null, "n/a", 100` 會被儲存為：
 
-| Value   | `metadata`       | `value`               | `typed_value` |
+| 值      | `metadata`       | `value`               | `typed_value` |
 |---------|------------------|-----------------------|---------------|
-| 34      | `01 00` v1/empty | null                  | `34`          |
-| null    | `01 00` v1/empty | `00` (null)           | null          |
-| "n/a"   | `01 00` v1/empty | `13 6E 2F 61` (`n/a`) | null          |
-| 100     | `01 00` v1/empty | null                  | `100`         |
+| 34      | `01 00` v1/空    | null                  | `34`          |
+| null    | `01 00` v1/空    | `00`（null）          | null          |
+| "n/a"   | `01 00` v1/空    | `13 6E 2F 61`（`n/a`） | null          |
+| 100     | `01 00` v1/空    | null                  | `100`         |
 
-Both `value` and `typed_value` are optional fields used together to encode a single value.
-Values in the two fields must be interpreted according to the following table:
+`value` 與 `typed_value` 皆為可選欄位，兩者共同用來編碼單一個值。兩個欄位中的值必須依下表解讀：
 
-| `value`  | `typed_value` | Meaning                                                     |
+| `value`  | `typed_value` | 意義                                                        |
 |----------|---------------|-------------------------------------------------------------|
-| null     | null          | The value is missing; only valid for shredded object fields |
-| non-null | null          | The value is present and may be any type, including null    |
-| null     | non-null      | The value is present and is the shredded type               |
-| non-null | non-null      | The value is present and is a partially shredded object     |
+| null     | null          | 值缺失；僅對 shredded 物件欄位有效                          |
+| non-null | null          | 值存在，且可以是任何型別，包括 null                         |
+| null     | non-null      | 值存在，且為 shredded 型別                                  |
+| non-null | non-null      | 值存在，且為部分 shredded 的物件                            |
 
-An object is _partially shredded_ when the `value` is an object and the `typed_value` is a shredded object.
-Writers must not produce data where both `value` and `typed_value` are non-null, unless the Variant value is an object.
+當 `value` 為物件、且 `typed_value` 為 shredded 物件時，該物件即為 _partially shredded_（部分 shredded）。除非 Variant 值是物件，否則寫入端不得產生 `value` 與 `typed_value` 皆為 non-null 的資料。
 
-If a Variant is missing in a context where a value is required, readers must return a Variant null (`00`): basic type 0 (primitive) and physical type 0 (null).
-For example, if a Variant is required (like `measurement` above) and both `value` and `typed_value` are null, the returned `value` must be `00` (Variant null).
+若在需要值的情境中 Variant 缺失，讀取端必須回傳 Variant null（`00`）：基本型別 0（primitive）與實體型別 0（null）。例如，若 Variant 為必填（如上方的 `measurement`），且 `value` 與 `typed_value` 皆為 null，則回傳的 `value` 必須為 `00`（Variant null）。
 
-### Shredded Value Types {#shredded-value-types}
+### Shredded 值型別 {#shredded-value-types}
 
-Shredded values must use the following Parquet types:
+Shredded 值必須使用下列 Parquet 型別：
 
-| Variant Type                | Parquet Physical Type             | Parquet Logical Type     |
+| Variant 型別                | Parquet 實體型別                  | Parquet 邏輯型式         |
 |-----------------------------|-----------------------------------|--------------------------|
 | boolean                     | BOOLEAN                           |                          |
 | int8                        | INT32                             | INT(8, true)             |
@@ -88,30 +79,26 @@ Shredded values must use the following Parquet types:
 | binary                      | BYTE_ARRAY                        |                          |
 | string                      | BYTE_ARRAY                        | STRING                   |
 | uuid                        | FIXED_LEN_BYTE_ARRAY[len=16]      | UUID                     |
-| array                       | GROUP; see Arrays below           | LIST                     |
-| object                      | GROUP; see Objects below          |                          |
+| array                       | GROUP；見下方 Arrays              | LIST                     |
+| object                      | GROUP；見下方 Objects             |                          |
 
-#### Primitive Types {#primitive-types}
+#### 基本型別（primitive） {#primitive-types}
 
-Primitive values can be shredded using the equivalent Parquet primitive type from the table above for `typed_value`.
+基本型別的值可使用上表中對應的 Parquet 基本型別作為 `typed_value` 來進行 shredding。
 
-Unless the value is shredded as an object (see [Objects](#objects)), `typed_value` or `value` (but not both) must be non-null.
+除非該值是以物件形式 shredding（見 [物件](#objects)），否則 `typed_value` 或 `value`（但不能兩者皆是）必須為 non-null。
 
-#### Arrays {#arrays}
+#### 陣列 {#arrays}
 
-Arrays can be shredded by using a 3-level Parquet list for `typed_value`.
+陣列可以透過為 `typed_value` 使用三層的 Parquet list 來 shredding。
 
-If the value is not an array, `typed_value` must be null.
-If the value is an array, `value` must be null.
+若值不是陣列，`typed_value` 必須為 null。
+若值是陣列，`value` 必須為 null。
 
-The list `element` must be a required group.
-The `element` group can contain `value` and `typed_value` fields.
-The element's `value` field stores the element as Variant-encoded `binary` when the `typed_value` is not present or cannot represent it.
-The `typed_value` field may be omitted when not shredding elements as a specific type.
-The `value` field may be omitted when shredding elements as a specific type.
-However, at least one of the two fields must be present.
+list 的 `element` 必須是必填群組（required group）。
+`element` 群組可以包含 `value` 與 `typed_value` 欄位。當 `typed_value` 不存在或無法表示該元素時，元素的 `value` 欄位會將元素以 Variant 編碼的 `binary` 形式儲存。當不以特定型別 shredding 元素時，可省略 `typed_value` 欄位。當以特定型別 shredding 元素時，可省略 `value` 欄位。然而，兩個欄位中至少必須存在一個。
 
-For example, a `tags` Variant may be shredded as a list of strings using the following definition:
+例如，`tags` Variant 可以用下列定義，shredding 為字串的 list：
 ```
 optional group tags (VARIANT(1)) {
   required binary metadata;
@@ -127,37 +114,28 @@ optional group tags (VARIANT(1)) {
 }
 ```
 
-All elements of an array must be present (not missing) because the `array` Variant encoding does not allow missing elements.
-That is, either `typed_value` or `value` (but not both) must be non-null.
-Null elements must be encoded in `value` as Variant null: basic type 0 (primitive) and physical type 0 (null).
+陣列的所有元素都必須存在（不得缺失），因為 `array` Variant 編碼不允許缺失的元素。亦即，`typed_value` 或 `value`（但不能兩者皆是）必須為 non-null。null 元素必須以 Variant null 的形式編碼於 `value` 中：基本型別 0（primitive）與實體型別 0（null）。
 
-The series of `tags` arrays `["comedy", "drama"], ["horror", null], ["comedy", "drama", "romance"], null` would be stored as:
+一系列的 `tags` 陣列 `["comedy", "drama"], ["horror", null], ["comedy", "drama", "romance"], null` 會被儲存為：
 
-| Array                            | `value`     | `typed_value` | `typed_value...value` | `typed_value...typed_value`    |
+| 陣列                             | `value`     | `typed_value` | `typed_value...value` | `typed_value...typed_value`    |
 |----------------------------------|-------------|---------------|-----------------------|--------------------------------|
 | `["comedy", "drama"]`            | null        | non-null      | [null, null]          | [`comedy`, `drama`]            |
 | `["horror", null]`               | null        | non-null      | [null, `00`]          | [`horror`, null]               |
 | `["comedy", "drama", "romance"]` | null        | non-null      | [null, null, null]    | [`comedy`, `drama`, `romance`] |
-| null                             | `00` (null) | null          |                       |                                |
+| null                             | `00`（null） | null          |                       |                                |
 
-#### Objects {#objects}
+#### 物件 {#objects}
 
-Fields of an object can be shredded using a Parquet group for `typed_value` that contains shredded fields.
+物件的欄位可以使用包含 shredded 欄位的 Parquet 群組作為 `typed_value` 來 shredding。
 
-If the value is an object, `typed_value` must be non-null.
-If the value is not an object, `typed_value` must be null.
-Readers can assume that a value is not an object if `typed_value` is null and that `typed_value` field values are correct; that is, readers do not need to read the `value` column if `typed_value` fields satisfy the required fields.
+若值為物件，`typed_value` 必須為 non-null；若值不是物件，`typed_value` 必須為 null。若 `typed_value` 為 null，讀取端可假設該值不是物件；並且可假設 `typed_value` 欄位的值是正確的。也就是說，若 `typed_value` 欄位已滿足必填欄位的要求，讀取端就不需要讀取 `value` column。
 
-Each shredded field in the `typed_value` group is represented as a required group that contains optional `value` and `typed_value` fields.
-The `value` field stores the value as Variant-encoded `binary` when the `typed_value` cannot represent the field.
-This layout enables readers to skip data based on the field statistics for `value` and `typed_value`.
-The `typed_value` field may be omitted when not shredding fields as a specific type.
+`typed_value` 群組中每個 shredded 欄位都表示為一個必填群組，內含可選的 `value` 與 `typed_value` 欄位。當 `typed_value` 無法表示該欄位時，`value` 欄位會以 Variant 編碼的 `binary` 儲存其值。此配置讓讀取端能依據 `value` 與 `typed_value` 的欄位統計資料跳過資料。當不以特定型別 shredding 欄位時，可省略 `typed_value` 欄位。
 
-The `value` column of a partially shredded object must never contain fields represented by the Parquet columns in `typed_value` (shredded fields).
-Readers may always assume that data is written correctly and that shredded fields in `typed_value` are not present in `value`.
-As a result, reads when a field is defined in both `value` and a `typed_value` shredded field may be inconsistent.
+部分 shredded 物件的 `value` column 絕不可包含以 `typed_value` 中的 Parquet column 表示的欄位（即 shredded 欄位）。讀取端一律可假設資料寫入正確，且 `typed_value` 中的 shredded 欄位不會出現在 `value` 中。因此，若某欄位同時定義於 `value` 與 `typed_value` 的 shredded 欄位中，讀取的結果可能不一致。
 
-For example, a Variant `event` field may shred `event_type` (`string`) and `event_ts` (`timestamp`) columns using the following definition:
+例如，Variant 欄位 `event` 可以用下列定義，shredding `event_type`（`string`）與 `event_ts`（`timestamp`）兩個 column：
 ```
 optional group event (VARIANT(1)) {
   required binary metadata;
@@ -175,43 +153,38 @@ optional group event (VARIANT(1)) {
 }
 ```
 
-The group for each named field must use repetition level `required`.
+每個具名欄位的群組都必須使用 repetition level（重複層級） `required`。
 
-A field's `value` and `typed_value` are set to null (missing) to indicate that the field does not exist in the variant.
-To encode a field that is present with a null value, the `value` must contain a Variant null: basic type 0 (primitive) and physical type 0 (null).
+欄位的 `value` 與 `typed_value` 皆設為 null（缺失），以表示該欄位在 variant 中不存在。若要編碼一個存在但值為 null 的欄位，`value` 必須包含 Variant null：基本型別 0（primitive）與實體型別 0（null）。
 
-When both `value` and `typed_value` for a field are non-null, engines should fail.
-If engines choose to read in such cases, then the `typed_value` column must be used.
-Readers may always assume that data is written correctly and that only `value` or `typed_value` is defined.
-As a result, reads when both `value` and `typed_value` are defined may be inconsistent with optimized reads that require only one of the columns.
+當某欄位的 `value` 與 `typed_value` 皆為 non-null 時，引擎應當失敗。若引擎選擇在此情況下繼續讀取，則必須使用 `typed_value` column。讀取端一律可假設資料寫入正確，且只定義了 `value` 或 `typed_value` 其中之一。因此，當 `value` 與 `typed_value` 皆有定義時的讀取結果，可能與只需要其中一個 column 的最佳化讀取結果不一致。
 
-The table below shows how the series of objects in the first column would be stored:
+下表顯示第一欄所列的一系列物件會如何被儲存：
 
-| Event object                                                                      | `value`                           | `typed_value` | `typed_value.event_type.value` | `typed_value.event_type.typed_value` | `typed_value.event_ts.value` | `typed_value.event_ts.typed_value` | Notes                                                                      |
+| Event 物件                                                                        | `value`                           | `typed_value` | `typed_value.event_type.value` | `typed_value.event_type.typed_value` | `typed_value.event_ts.value` | `typed_value.event_ts.typed_value` | 說明                                                                       |
 |-----------------------------------------------------------------------------------|-----------------------------------|---------------|--------------------------------|--------------------------------------|------------------------------|------------------------------------|----------------------------------------------------------------------------|
-| `{"event_type": "noop", "event_ts": 1729794114937}`                               | null                              | non-null      | null                           | `noop`                               | null                         | 1729794114937                      | Fully shredded object                                                      |
-| `{"event_type": "login", "event_ts": 1729794146402, "email": "user@example.com"}` | `{"email": "user@example.com"}`   | non-null      | null                           | `login`                              | null                         | 1729794146402                      | Partially shredded object                                                  |
-| `{"error_msg": "malformed: ..."}`                                                 | `{"error_msg": "malformed: ..."}` | non-null      | null                           | null                                 | null                         | null                               | Object with all shredded fields missing                                    |
-| `"malformed: not an object"`                                                      | `malformed: not an object`        | null          |                                |                                      |                              |                                    | Not an object (stored as Variant string)                                   |
-| `{"event_ts": 1729794240241, "click": "_button"}`                                 | `{"click": "_button"}`            | non-null      | null                           | null                                 | null                         | 1729794240241                      | Field `event_type` is missing                                              |
-| `{"event_type": null, "event_ts": 1729794954163}`                                 | null                              | non-null      | `00` (field exists, is null)   | null                                 | null                         | 1729794954163                      | Field `event_type` is present and is null                                  |
-| `{"event_type": "noop", "event_ts": "2024-10-24"}`                                | null                              | non-null      | null                           | `noop`                               | `"2024-10-24"`               | null                               | Field `event_ts` is present but not a timestamp                            |
-| `{ }`                                                                             | null                              | non-null      | null                           | null                                 | null                         | null                               | Object is present but empty                                                |
-| null                                                                              | `00` (null)                       | null          |                                |                                      |                              |                                    | Object/value is null                                                       |
-| missing                                                                           | null                              | null          |                                |                                      |                              |                                    | Object/value is missing                                                    |
-| INVALID: `{"event_type": "login", "event_ts": 1729795057774}`                     | `{"event_type": "login"}`         | non-null      | null                           | `login`                              | null                         | 1729795057774                      | INVALID: Shredded field is present in `value`                              |
-| INVALID: `{"event_type": "login"}`                                                | `{"event_type": "login"}`         | null          |                                |                                      |                              |                                    | INVALID: Shredded field is present in `value`, while `typed_value` is null |
-| INVALID: `"a"`                                                                    | `"a"`                             | non-null      | null                           | null                                 | null                         | null                               | INVALID: `typed_value` is present and `value` is not an object             |
-| INVALID: `{}`                                                                     | `02 00` (object with 0 fields)    | null          |                                |                                      |                              |                                    | INVALID: `typed_value` is null for object                                  |
+| `{"event_type": "noop", "event_ts": 1729794114937}`                               | null                              | non-null      | null                           | `noop`                               | null                         | 1729794114937                      | 完全 shredded 的物件                                                       |
+| `{"event_type": "login", "event_ts": 1729794146402, "email": "user@example.com"}` | `{"email": "user@example.com"}`   | non-null      | null                           | `login`                              | null                         | 1729794146402                      | 部分 shredded 的物件                                                       |
+| `{"error_msg": "malformed: ..."}`                                                 | `{"error_msg": "malformed: ..."}` | non-null      | null                           | null                                 | null                         | null                               | 所有 shredded 欄位皆缺失的物件                                             |
+| `"malformed: not an object"`                                                      | `malformed: not an object`        | null          |                                |                                      |                              |                                    | 不是物件（以 Variant string 儲存）                                         |
+| `{"event_ts": 1729794240241, "click": "_button"}`                                 | `{"click": "_button"}`            | non-null      | null                           | null                                 | null                         | 1729794240241                      | 欄位 `event_type` 缺失                                                     |
+| `{"event_type": null, "event_ts": 1729794954163}`                                 | null                              | non-null      | `00`（欄位存在且為 null）      | null                                 | null                         | 1729794954163                      | 欄位 `event_type` 存在且為 null                                            |
+| `{"event_type": "noop", "event_ts": "2024-10-24"}`                                | null                              | non-null      | null                           | `noop`                               | `"2024-10-24"`               | null                               | 欄位 `event_ts` 存在，但不是 timestamp                                     |
+| `{ }`                                                                             | null                              | non-null      | null                           | null                                 | null                         | null                               | 物件存在但為空                                                             |
+| null                                                                              | `00`（null）                      | null          |                                |                                      |                              |                                    | 物件／值為 null                                                            |
+| missing                                                                           | null                              | null          |                                |                                      |                              |                                    | 物件／值缺失                                                               |
+| INVALID: `{"event_type": "login", "event_ts": 1729795057774}`                     | `{"event_type": "login"}`         | non-null      | null                           | `login`                              | null                         | 1729795057774                      | 無效：shredded 欄位出現在 `value` 中                                       |
+| INVALID: `{"event_type": "login"}`                                                | `{"event_type": "login"}`         | null          |                                |                                      |                              |                                    | 無效：shredded 欄位出現在 `value` 中，而 `typed_value` 為 null             |
+| INVALID: `"a"`                                                                    | `"a"`                             | non-null      | null                           | null                                 | null                         | null                               | 無效：`typed_value` 存在，但 `value` 不是物件                              |
+| INVALID: `{}`                                                                     | `02 00`（含 0 個欄位的物件）      | null          |                                |                                      |                              |                                    | 無效：物件的 `typed_value` 為 null                                         |
 
-Invalid cases in the table above must not be produced by writers.
-Readers must return an object when `typed_value` is non-null containing the shredded fields.
+上表中的無效情況，寫入端絕不可產生。讀取端在 `typed_value` 為 non-null 時，必須回傳包含 shredded 欄位的物件。
 
-## Nesting {#nesting}
+## 巢狀結構 {#nesting}
 
-The `typed_value` associated with any Variant `value` field can be any shredded type, as shown in the sections above.
+任何 Variant `value` 欄位所關聯的 `typed_value`，都可以是前述各節所示的任何 shredded 型別。
 
-For example, the `event` object above may also shred sub-fields as object (`location`) or array (`tags`).
+例如，上方的 `event` 物件也可以將子欄位 shredding 為物件（`location`）或陣列（`tags`）。
 
 ```
 optional group event (VARIANT(1)) {
@@ -256,20 +229,17 @@ optional group event (VARIANT(1)) {
 
 # Data Skipping {#data-skipping}
 
-Statistics for `typed_value` columns can be used for file, row group, or page skipping when `value` is always null (missing).
+當 `value` 永遠為 null（缺失）時，`typed_value` column 的統計資料可用於檔案、列群組（row group）或頁（page）的跳過（skipping）。
 
-When the corresponding `value` column is all nulls, all values must be the shredded `typed_value` field's type.
-Because the type is known, comparisons with values of that type are valid.
-`IS NULL`/`IS NOT NULL` and `IS NAN`/`IS NOT NAN` filter results are also valid.
+當對應的 `value` column 全為 null 時，所有值都必須是 shredded 的 `typed_value` 欄位型別。由於型別已知，與該型別值的比較是有效的。`IS NULL`／`IS NOT NULL` 與 `IS NAN`／`IS NOT NAN` 的過濾結果同樣有效。
 
-Comparisons with values of other types are not necessarily valid and data should not be skipped.
+與其他型別之值的比較不一定有效，因此不應跳過資料。
 
-Casting behavior for Variant is delegated to processing engines.
-For example, the interpretation of a string as a timestamp may depend on the engine's SQL session time zone.
+Variant 的型別轉換（casting）行為交由處理引擎決定。例如，將字串解讀為 timestamp 的結果，可能取決於引擎的 SQL 工作階段時區。
 
-## Reconstructing a Shredded Variant {#reconstructing-a-shredded-variant}
+## 重建 Shredded Variant {#reconstructing-a-shredded-variant}
 
-It is possible to recover an unshredded Variant value using a recursive algorithm, where the initial call is to `construct_variant` with the top-level Variant group fields.
+可以使用遞迴演算法還原未經 shredding 的 Variant 值，其初始呼叫為 `construct_variant`，並傳入最上層 Variant 群組的欄位。
 
 ```python
 def construct_variant(metadata: Metadata, value: Variant, typed_value: Any) -> Variant:
@@ -328,12 +298,10 @@ def primitive_to_variant(typed_value: Any) -> Variant:
 ```
 
 
-## Backward and forward compatibility {#backward-and-forward-compatibility}
+## 反向與正向相容性 {#backward-and-forward-compatibility}
 
-Shredding is an optional feature of Variant, and readers must continue to be able to read a group containing only `value` and `metadata` fields.
+Shredding 是 Variant 的選用功能，讀取端必須繼續能讀取只包含 `value` 與 `metadata` 欄位的群組。
 
-Engines that do not write shredded values must be able to read shredded values according to this spec or must fail.
+不寫入 shredded 值的引擎，必須能依本規範讀取 shredded 值，否則必須失敗。
 
-Different files may contain conflicting shredding schemas.
-That is, files may contain different `typed_value` columns for the same Variant with incompatible types.
-It may not be possible to infer or specify a single shredded schema that would allow all Parquet files for a table to be read without reconstructing the value as a Variant.
+不同檔案可能包含互相衝突的 shredding 結構描述（schema）。也就是說，檔案中同一個 Variant 可能有不同的 `typed_value` column，且其型別互不相容。可能無法推斷或指定單一的 shredded 結構描述，使表中所有 Parquet 檔案都能在不重建為 Variant 值的情況下讀取。
