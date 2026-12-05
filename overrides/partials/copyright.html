@@ -1,0 +1,35 @@
+{#-
+  Footer shown on every page: the unofficial-translation notice and a link to
+  the same page on the official site. Overrides Material's partial of the
+  same name. The English comments here are not rendered.
+
+  Official URL = https://parquet.apache.org/docs/ + the page path with ".md"
+  removed; "index" pages map to their directory (Hugo's section pages).
+-#}
+{% set src = page.file.src_uri if page and page.file else "index.md" %}
+{% set stem = src[:-3] %}
+{% if stem == "index" %}
+  {% set official_path = "" %}
+{% elif stem.endswith("/index") %}
+  {% set official_path = stem[:-5] %}
+{% else %}
+  {% set official_path = stem ~ "/" %}
+{% endif %}
+{% set official_url = "https://parquet.apache.org/docs/" ~ official_path %}
+<div class="md-copyright">
+  <div class="md-copyright__highlight">
+    <strong>非官方翻譯</strong>：本頁為
+    <a href="https://parquet.apache.org/docs/" rel="noopener">Apache Parquet 官方文件</a>的非官方繁體中文（台灣）翻譯，
+    與 Apache Software Foundation 無關，亦未經其背書；若與原文有出入，以
+    <a href="{{ official_url }}" rel="noopener">原文頁面</a>為準。
+    依 <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener">Apache License 2.0</a> 授權，
+    詳見儲存庫的 <a href="https://github.com/iblislin/parquet-docs-zh-TW/blob/main/NOTICE" rel="noopener">NOTICE</a>。
+    Apache Parquet、Parquet 及 Parquet 標誌為 Apache Software Foundation 的商標。
+  </div>
+  {% if not config.extra.generator == false %}
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  {% endif %}
+</div>

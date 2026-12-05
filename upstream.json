@@ -1,0 +1,12 @@
+{
+  "parquet-site": {
+    "repo": "https://github.com/apache/parquet-site",
+    "branch": "production",
+    "commit": "ef2bde53d3101f1ce614f4e4d8768f4284763170"
+  },
+  "parquet-format": {
+    "repo": "https://github.com/apache/parquet-format",
+    "commit": "ec90dd4661ff1c4d77f06b5b5232c5aedf68ffc5",
+    "note": "commit pinned by parquet-site as assets/parquet-format"
+  }
+}

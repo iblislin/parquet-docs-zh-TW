@@ -1,0 +1,107 @@
+site_name: Apache Parquet 文件（非官方繁體中文翻譯）
+site_description: Apache Parquet 文件的非官方繁體中文（台灣）翻譯，與 Apache Software Foundation 無關。
+site_url: https://iblislin.github.io/parquet-docs-zh-TW/
+repo_url: https://github.com/iblislin/parquet-docs-zh-TW
+repo_name: iblislin/parquet-docs-zh-TW
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: material
+  language: zh-TW
+  custom_dir: overrides   # footer notice: overrides/partials/copyright.html
+  features:
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - content.code.copy
+    - search.highlight
+  # No logo or favicon on purpose: the Parquet logo is an ASF trademark and
+  # must not be used to suggest an official or endorsed site.
+
+plugins:
+  - search:
+      lang:
+        - en
+        - zh
+
+markdown_extensions:
+  - tables
+  - attr_list
+  - md_in_html
+  - admonition
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences
+  - sane_lists
+  - mdx_breakless_lists   # CommonMark lets a list interrupt a paragraph; python-markdown does not
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+# BEGIN GENERATED NAV (tools/gen_nav.py) - do not edit by hand
+nav:
+  - "Documentation": index.md
+  - "Overview":
+      - overview/index.md
+      - "Motivation": overview/motivation.md
+  - "Concepts":
+      - concepts/index.md
+  - "File Format":
+      - file-format/index.md
+      - "Binary Protocol Extensions": file-format/binaryprotocolextensions.md
+      - "Configurations": file-format/configurations.md
+      - "Extensibility": file-format/extensibility.md
+      - "Metadata": file-format/metadata.md
+      - "Types":
+          - file-format/types/index.md
+          - "Geospatial Type": file-format/types/geospatial.md
+          - "Logical Types": file-format/types/logicaltypes.md
+          - "Variant Type": file-format/types/variantencoding.md
+          - "Variant Shredding": file-format/types/variantshredding.md
+      - "Nested Encoding": file-format/nestedencoding.md
+      - "Bloom Filter": file-format/bloomfilter.md
+      - "Data Pages":
+          - file-format/data-pages/index.md
+          - "Compression": file-format/data-pages/compression.md
+          - "Encodings": file-format/data-pages/encodings.md
+          - "Encryption": file-format/data-pages/encryption.md
+          - "ALP Encoding": file-format/data-pages/alpencoding.md
+          - "Checksumming": file-format/data-pages/checksumming.md
+          - "Column Chunks": file-format/data-pages/columnchunks.md
+          - "Error Recovery": file-format/data-pages/errorrecovery.md
+      - "Nulls": file-format/nulls.md
+      - "Page Index": file-format/pageindex.md
+      - "Implementation status": file-format/implementationstatus.md
+      - "Features and Versions": file-format/versions.md
+  - "Developer Guide":
+      - contribution-guidelines/index.md
+      - "Sub-Projects": contribution-guidelines/sub-projects.md
+      - "Building Parquet": contribution-guidelines/building.md
+      - "Contributing to Parquet-Java": contribution-guidelines/contributing.md
+      - "Releasing Parquet-Java": contribution-guidelines/releasing.md
+  - "Resources":
+      - learning-resources/index.md
+      - "Blog Posts":
+          - learning-resources/blog-posts/index.md
+      - "Presentations":
+          - learning-resources/presentations/index.md
+          - "Spark Summit 2020": learning-resources/presentations/spark-summit-2020.md
+          - "Hadoop Summit 2014": learning-resources/presentations/hadoop-summit-2014.md
+          - "#CONF 2014": learning-resources/presentations/conf-2014-parquet-summit-twitter.md
+          - "Strata 2013": learning-resources/presentations/strata-2013.md
+  - "Apache Software Foundation (ASF)":
+      - asf/index.md
+      - "License": asf/license.md
+      - "Security": asf/security.md
+      - "Sponsor": asf/sponsor.md
+      - "Donate": asf/donate.md
+      - "Events": asf/events.md
+# END GENERATED NAV
