@@ -8,6 +8,7 @@
 - 本專案**與 Apache Software Foundation（ASF）及 Apache Parquet 專案無任何隸屬關係，亦未經其贊助或背書**。
 - Apache Parquet、Parquet 及 Parquet 標誌（logo）為 Apache Software Foundation 的商標。本站不使用 Parquet 標誌。
 - 翻譯若與原文有出入，一律以[官方原文](https://parquet.apache.org/docs/)為準。每個頁面的頁尾都附有該頁的原文連結。
+- **本翻譯由 AI 工具（Claude）協助產生**，可能有錯誤或不精確之處；技術細節請以英文原文為準。發現錯誤歡迎開 issue。
 - 原文為 © Apache Software Foundation，依 [Apache License 2.0](LICENSE) 授權；本翻譯為其衍生作品，同樣以 Apache License 2.0 散布。
   修改內容（翻譯、將 Hugo shortcode 展開等）與上游版本請見 [NOTICE](NOTICE) 與 [upstream.json](upstream.json)。
 
